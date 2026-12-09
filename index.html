@@ -78,6 +78,10 @@ nav .badge{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;fon
 .mbtn{min-height:92px;border-radius:12px;border:1px solid var(--line);background:var(--pan);text-align:left;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between}
 .mbtn:active{transform:scale(.97)}.mbtn span{font-weight:500;line-height:1.3}.mbtn b{font-size:18px;color:var(--acc)}
 .mbtn small{color:var(--acc);font-size:12px}
+.mgrid.pp{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.pp .mbtn{min-height:118px;border:0;color:#1b1b1b;text-align:center;align-items:center;justify-content:center;gap:6px;padding:12px 8px}
+.pp .mbtn span{font-size:20px;font-weight:700;line-height:1.25}.pp .mbtn b{color:#1b1b1b;font-size:16px;background:rgba(255,255,255,.55);border-radius:999px;padding:2px 10px}
+.pp .mbtn small,.pp .mbtn small[style]{color:#1b1b1b!important;opacity:.8}
 .bside{background:var(--pan);border-left:1px solid var(--line);display:flex;flex-direction:column}
 .bhead{padding:14px 16px;border-bottom:1px solid var(--line)}
 .blist{flex:1;overflow-y:auto;padding:4px 0}
@@ -153,8 +157,8 @@ const mins=ts=>{const m=Math.floor((Date.now()-ts)/60000);return m<60?m+' นา
 const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
 
 const SHOPS=[{id:'main',name:'ร้านของฉัน'}];
-const VIEWS=[['tables','โต๊ะ / ขาย'],['kitchen','จอครัว'],['menu','เมนู'],['stock','สต็อก'],['report','รายงาน'],['settings','ตั้งค่า']];
-const S={docs:LS.get('rpos_docs',{}),shop:'main',view:'tables',bill:null,cat:'',q:'',rep:{range:'today',from:dk(Date.now()),to:dk(Date.now())},dirty:new Set(LS.get('rpos_dirty',[])),cs:'local',sb:null,lastK:-1,pend:false};
+const VIEWS=[['sell','ขาย'],['tables','โต๊ะ'],['kitchen','จอครัว'],['menu','เมนู'],['stock','สต็อก'],['report','รายงาน'],['settings','ตั้งค่า']];
+const S={docs:LS.get('rpos_docs',{}),shop:'main',view:'sell',bill:null,cat:'',q:'',rep:{range:'today',from:dk(Date.now()),to:dk(Date.now())},dirty:new Set(LS.get('rpos_dirty',[])),cs:'local',sb:null,lastK:-1,pend:false};
 
 /* ---------- ข้อมูล ---------- */
 const list=(k,shop=S.shop)=>Object.values(S.docs).filter(d=>d.kind===k&&d.shop===shop&&!d._del);
@@ -164,7 +168,7 @@ const sub=b=>b.items.reduce((a,i)=>a+i.price*i.qty,0);
 const nItems=b=>b.items.reduce((a,i)=>a+i.qty,0);
 const pendN=b=>b.items.filter(i=>i.status==='new').reduce((a,i)=>a+i.qty,0);
 let pT=0;
-function persist(){clearTimeout(pT);pT=setTimeout(()=>{LS.set('rpos_docs',S.docs);LS.set('rpos_dirty',[...S.dirty])},150)}
+function persist(){clearTimeout(pT);pT=setTimeout(()=>{LS.set('rpos_docs',Object.fromEntries(Object.entries(S.docs).filter(([k,d])=>d._u||d.kind!=='bill')));LS.set('rpos_dirty',[...S.dirty])},150)}
 function put(d,quiet){d._u=Math.max(Date.now(),(d._u||0)+1);d.shop=d.shop||S.shop;S.docs[d.id]=d;S.dirty.add(d.id);persist();push();stationRun();if(!quiet)soft()}
 function del(d){d._del=true;put(d)}
 function merge(d){if(!d||!d.id)return false;const l=S.docs[d.id];if(!l||(d._u||0)>(l._u||0)){S.docs[d.id]=d;return true}return false}
@@ -359,35 +363,44 @@ function vTables(){
   open.forEach(b=>{if(!byT[b.table])byT[b.table]=b});
   const tile=(t,b,extra='')=>b?`<button class="tile busy ${extra}" data-act="bill" data-v="${b.id}"><b>${esc(t)}</b><small>${mins(b.openedAt)} · ${nItems(b)} ชิ้น${pendN(b)?` · <em>ยังไม่ส่งครัว ${pendN(b)}</em>`:''}</small><span class="amt">฿${fm(sub(b))}</span></button>`
     :`<button class="tile" data-act="table" data-v="${esc(t)}"><b>${esc(t)}</b><small>ว่าง</small></button>`;
-  const others=open.filter(b=>!c.tables.includes(b.table)||byT[b.table]!==b);
+  const others=open.filter(b=>(b.table||b.items.length)&&(!c.tables.includes(b.table)||byT[b.table]!==b));
   const total=open.reduce((a,b)=>a+sub(b),0);
   return `<section class="band"><div class="row"><h1>${esc(c.name)}</h1><span class="muted">${open.length} บิลเปิดอยู่ · ค้างรับ ฿${fm(total)}</span><span class="sp"></span><button class="btn pri" data-act="quick">+ สั่งก่อน เลือกโต๊ะทีหลัง</button><button class="btn" data-act="takeaway">+ สั่งกลับบ้าน</button></div>
   <div class="tiles">${c.tables.map(t=>tile(t,byT[t])).join('')}${others.map(b=>tile(b.table||'ยังไม่เลือกโต๊ะ',b,'take')).join('')}</div>
   ${list('menu').some(m=>m.sample)?'<p class="sample">เมนูและสต็อกบางส่วนเป็นข้อมูลตัวอย่าง — แก้หรือลบได้ที่แท็บ เมนู</p>':''}</section>`;
 }
+function vSell(){
+  let b=S.docs[S.bill];
+  if(!b||b._del||b.status!=='open'){b=openBills().filter(x=>!x.table).sort((a,c)=>c.openedAt-a.openedAt)[0];
+    for(const k in S.docs)if(S.docs[k].kind==='bill'&&!S.docs[k]._u)delete S.docs[k];
+    if(!b){b={id:uid(),kind:'bill',table:'',items:[],status:'open',openedAt:Date.now()};S.docs[b.id]=b}S.bill=b.id}
+  return vBill();
+}
+function nextOrder(msg){S.bill=null;S.view='sell';S.q='';if(msg)toast(msg);render()}
 function newBill(table){const b={id:uid(),kind:'bill',table,items:[],status:'open',openedAt:Date.now()};put(b,true);S.bill=b.id;S.view='bill';S.q='';render()}
-function leaveBill(){const b=S.docs[S.bill];if(S.view==='bill'&&b&&b.status==='open'&&!b.items.length)del(b)}
+function leaveBill(){const b=S.docs[S.bill];if((S.view==='bill'||S.view==='sell')&&b&&b.status==='open'&&!b.items.length){if(b._u)del(b);else delete S.docs[b.id]}}
 
 /* ---------- หน้าบิล ---------- */
 function outOf(m){return (m.recipe||[]).some(r=>{const s=S.docs[r.s];return s&&!s._del&&s.qty<r.q})}
 function menuGrid(){
   const q=S.q.trim().toLowerCase();
   const ms=list('menu').filter(m=>m.active!==false&&(!S.cat||(m.cat||'อื่นๆ')===S.cat)&&(!q||m.name.toLowerCase().includes(q)));
-  return ms.length?ms.map(m=>`<button class="mbtn" data-act="add" data-v="${m.id}"><span>${esc(m.name)}</span>${outOf(m)?'<small>วัตถุดิบไม่พอ</small>':''}${(m.groups||[]).length?'<small style="color:var(--mute)">มีตัวเลือก</small>':''}<b>${(m.groups||[]).length?'เริ่ม ':''}฿${fm(m.price)}</b></button>`).join(''):'<div class="empty">ไม่พบเมนู</div>';
+  const PAL=['#F5873A','#4CC274','#F45D5D','#A57EEB','#3FB1E5','#E8BA30','#9BCC45','#EE7FB0','#2EC4B6','#FF9F68'],allc=[...new Set(list('menu').map(x=>x.cat||'อื่นๆ'))].sort((a,b)=>a.localeCompare(b,'th'));
+  return ms.length?ms.map(m=>`<button class="mbtn" style="background:${PAL[allc.indexOf(m.cat||'อื่นๆ')%PAL.length]}" data-act="add" data-v="${m.id}"><span>${esc(m.name)}</span>${outOf(m)?'<small>วัตถุดิบไม่พอ</small>':''}${(m.groups||[]).length?'<small style="color:var(--mute)">มีตัวเลือก</small>':''}<b>${(m.groups||[]).length?'เริ่ม ':''}฿${fm(m.price)}</b></button>`).join(''):'<div class="empty">ไม่พบเมนู</div>';
 }
 function vBill(){
   const b=S.docs[S.bill];if(!b||b._del||b.status!=='open'){S.view='tables';return vTables()}
   const cats=[...new Set(list('menu').filter(m=>m.active!==false).map(m=>m.cat||'อื่นๆ'))];if(!cats.includes(S.cat))S.cat='';
   const st={new:'ยังไม่ส่ง',sent:'ส่งครัวแล้ว',done:'เสิร์ฟแล้ว'},s=sub(b),p=pendN(b);
-  return `<div class="pos"><div class="mside"><div class="row"><button class="btn" data-act="back">← โต๊ะ</button><input id="msearch" placeholder="ค้นหาเมนู" value="${esc(S.q)}" style="flex:1;min-width:140px"></div>
+  return `<div class="pos"><div class="mside"><div class="row">${S.view==='sell'?`<button class="btn" data-act="tab" data-v="tables">โต๊ะที่เปิดอยู่ (${openBills().filter(x=>x.items.length&&x.id!==b.id).length})</button>`:'<button class="btn" data-act="back">← โต๊ะ</button>'}<input id="msearch" placeholder="ค้นหาเมนู" value="${esc(S.q)}" style="flex:1;min-width:140px"></div>
   <div class="cats"><button data-act="cat" data-v="" class="${S.cat?'':'on'}">ทั้งหมด</button>${cats.map(c=>`<button data-act="cat" data-v="${esc(c)}" class="${S.cat===c?'on':''}">${esc(c)}</button>`).join('')}</div>
-  <div class="mgrid" id="mgrid">${menuGrid()}</div></div>
+  <div class="mgrid pp" id="mgrid">${menuGrid()}</div></div>
   <div class="bside" id="billp"><div class="bhead row"><div><h2 style="margin:0">${b.table?'โต๊ะ '+esc(b.table):'<span style="color:var(--acc)">ยังไม่เลือกโต๊ะ</span>'}</h2><small class="muted">เปิด ${hm(b.openedAt)} · ${mins(b.openedAt)}</small></div><span class="sp"></span><button class="btn sm ${b.table?'':'pri'}" data-act="move">${b.table?'ย้ายโต๊ะ':'เลือกโต๊ะ'}</button><button class="btn sm danger" data-act="cancelbill">ยกเลิกบิล</button></div>
   <div class="blist">${b.items.length?b.items.map((i,x)=>`<div class="bit"><div><div class="nm" data-act="note" data-v="${x}">${esc(i.name)}<span class="st ${i.status}">${st[i.status]}</span></div>${i.note?`<div class="nt">${esc(i.note)}</div>`:''}<small class="muted">฿${fm(i.price)} · แตะชื่อเพื่อใส่หมายเหตุ</small></div>
   <div style="text-align:right"><div class="qty"><button data-act="dec" data-v="${x}" aria-label="ลด">−</button><b>${i.qty}</b><button data-act="inc" data-v="${x}" aria-label="เพิ่ม">+</button></div><div class="num" style="margin-top:4px;font-weight:700">${fm(i.price*i.qty)}</div></div></div>`).join(''):'<div class="empty">แตะเมนูทางซ้ายเพื่อเพิ่มรายการ</div>'}</div>
   <div class="bfoot"><div class="tot"><span>รวม</span><span class="num">฿${fm(s)}</span></div><div class="bacts">
   <button class="btn ${p?'pri':''}" data-act="send" ${p?'':'disabled'}>ส่งครัว${p?' ('+p+')':''}</button><button class="btn" data-act="kprint" ${b.items.length?'':'disabled'}>พิมพ์ใบสั่งครัว</button>
-  <button class="btn" data-act="check" ${b.items.length?'':'disabled'}>พิมพ์ใบแจ้งยอด</button><button class="btn" data-act="back">พักบิล</button>
+  <button class="btn" data-act="check" ${b.items.length?'':'disabled'}>พิมพ์ใบแจ้งยอด</button>${S.view==='sell'?`<button class="btn" data-act="hold" ${b.items.length?'':'disabled'}>พักบิล / ออเดอร์ใหม่</button>`:'<button class="btn" data-act="back">พักบิล</button>'}
   <button class="btn ok wide" data-act="pay" ${b.items.length?'':'disabled'}>ชำระเงิน ฿${fm(s)}</button></div></div></div></div>
   <div class="mobar"><span>${nItems(b)} ชิ้น · ฿${fm(s)}</span><a href="#billp">ดูบิล</a></div>`;
 }
@@ -438,7 +451,7 @@ function noteModal(x){
     m.querySelector('#nS').onclick=save;inp.onkeydown=e=>{if(e.key==='Enter')save()};
   });
 }
-function needT(fn){const b=S.docs[S.bill];if(b&&!b.table)moveModal(fn);else fn()}
+function needT(fn){const id=S.bill,b=S.docs[id];if(b&&!b.table)moveModal(()=>{S.bill=id;fn()});else fn()}
 function moveModal(after){
   const b=S.docs[S.bill],busy=new Set(openBills().map(x=>x.table)),free=cfg().tables.filter(t=>!busy.has(t));
   const tk='กลับบ้าน '+(openBills().filter(x=>/^กลับบ้าน/.test(x.table)).length+1);
@@ -475,7 +488,7 @@ function payModal(){
       applyStock(b,1);put(b);
       if(pr!==c.rPrint)put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{rPrint:pr}),true);
       if(pr&&!cfg().station)printReceipt(b);
-      toast('ปิดบิลแล้ว '+(method==='cash'&&r>tot()?'· ทอน ฿'+fm(r-tot()):''));S.view='tables';render();
+      const ms='ปิดบิลแล้ว '+(method==='cash'&&r>tot()?'· ทอน ฿'+fm(r-tot()):'');if(S.view==='sell')nextOrder(ms);else{toast(ms);S.view='tables';render()}
     };
     upd();setTimeout(()=>R.focus(),50);
   });
@@ -702,19 +715,19 @@ function render(){
   <div class="acts"><button class="btn pri" style="flex:1" data-act="login">เข้าสู่ระบบ</button></div></div></section>`;return}
   const fresh=!S.docs['cfg_'+S.shop]&&!list('menu').length&&!list('bill').length;
   if(fresh&&S.cs!=='busy'){$('#nav').innerHTML='';$('#main').innerHTML=vWelcome();return}
-  const v={tables:vTables,bill:vBill,kitchen:vKitchen,menu:vMenu,stock:vStock,report:vReport,settings:vSettings}[S.view]||vTables;
+  const v={sell:vSell,tables:vTables,bill:vBill,kitchen:vKitchen,menu:vMenu,stock:vStock,report:vReport,settings:vSettings}[S.view]||vTables;
   const y=window.scrollY,bl=document.querySelector('.blist'),by=bl?bl.scrollTop:0;
   $('#main').innerHTML=v();
   if(S.view==='kitchen')S.lastK=kCount();
   window.scrollTo(0,y);const nb=document.querySelector('.blist');if(nb)nb.scrollTop=by;
 }
-setInterval(()=>{if(['tables','kitchen','bill'].includes(S.view))soft()},30000);
+setInterval(()=>{if(['sell','tables','kitchen','bill'].includes(S.view))soft()},30000);
 
 const A={
   start(v){const n=$('#wN').value.trim();if(!n){toast('ใส่ชื่อร้านก่อน');$('#wN').focus();return}const t=Math.max(1,Math.min(200,parseInt($('#wT').value)||8));
-    put(Object.assign(cfg(),{id:'cfg_'+S.shop,kind:'cfg',shop:S.shop,name:n,tables:Array.from({length:t},(_,i)=>String(i+1))}),true);if(v==='sample')seed();S.view='tables';render();toast('พร้อมขายแล้ว')},
+    put(Object.assign(cfg(),{id:'cfg_'+S.shop,kind:'cfg',shop:S.shop,name:n,tables:Array.from({length:t},(_,i)=>String(i+1))}),true);if(v==='sample')seed();S.view='sell';render();toast('พร้อมขายแล้ว')},
   clearsample(){ask('ลบเมนูและวัตถุดิบตัวอย่างทั้งหมด? (ที่คุณแก้หรือเพิ่มเองจะไม่ถูกลบ)','ลบตัวอย่าง').then(y=>y&&clearSample())},
-  tab(v){const go=()=>{leaveBill();S.view=v;window.scrollTo(0,0);render()};if(!LOCKED.includes(v))S.unlocked=false;
+  tab(v){const go=()=>{leaveBill();if(v==='sell')S.bill=null;S.view=v;window.scrollTo(0,0);render()};if(!LOCKED.includes(v))S.unlocked=false;
     if(LOCKED.includes(v)&&cfg().pinH&&!S.unlocked)pinModal(go);else go()},
   lock(){S.unlocked=false;S.view='tables';render();toast('ล็อกแล้ว')},
   async clearpin(){if(await ask('ลบ PIN? ทุกคนจะเข้าหน้ารายงาน เมนู และตั้งค่าได้','ลบ PIN')){const c=Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{});delete c.pinH;put(c);toast('ลบ PIN แล้ว')}},
@@ -729,14 +742,15 @@ const A={
   async dec(x){const b=S.docs[S.bill],i=b.items[+x];if(i.status!=='new'&&!await ask('ลด "'+i.name+'" ที่ส่งครัวแล้ว 1 ที่?','ลดรายการ'))return;i.qty--;if(i.qty<=0)b.items.splice(+x,1);put(b)},
   note(x){noteModal(+x)},
   quick(){newBill('')},
-  send(){needT(()=>sendKitchen(S.docs[S.bill]))},
+  send(){needT(()=>{const b=S.docs[S.bill];sendKitchen(b,S.view==='sell');if(S.view==='sell')nextOrder('ส่งครัวแล้ว · '+(/^กลับบ้าน/.test(b.table)?b.table:'โต๊ะ '+b.table))})},
+  hold(){needT(()=>{const b=S.docs[S.bill];nextOrder('พักบิล '+(/^กลับบ้าน/.test(b.table)?b.table:'โต๊ะ '+b.table)+' แล้ว')})},
   check(){needT(()=>{const b=S.docs[S.bill];reqPrint(b,'c',0,()=>printCheck(b))})},
   kprint(){needT(()=>A.kprint2())},
   kprint2(){const b=S.docs[S.bill];if(pendN(b)){sendKitchen(b,true);if(cfg().station){toast(viaStation()?'ส่งครัวแล้ว · พิมพ์ที่'+(cfg().stationName||'เครื่องพิมพ์หลัก'):'ส่งครัวแล้ว');return}}const it=b.items.filter(i=>i.kitchen&&i.status==='sent');reqPrint(b,'k',it.length,()=>printKitchen(b,it.length?it:b.items))},
   kprintb(id){const b=S.docs[id];reqPrint(b,'k',1,()=>printKitchen(b,b.items.filter(i=>i.status==='sent')))},
   move(){moveModal()},
   pay(){needT(payModal)},
-  async cancelbill(){const b=S.docs[S.bill];if(!b.items.length||await ask('ยกเลิกบิล'+(b.table?'โต๊ะ '+b.table:'นี้')+' ทั้งบิล?','ยกเลิกบิล')){del(b);S.view='tables';render()}},
+  async cancelbill(){const b=S.docs[S.bill];if(!b.items.length||await ask('ยกเลิกบิล'+(b.table?'โต๊ะ '+b.table:'นี้')+' ทั้งบิล?','ยกเลิกบิล')){del(b);if(S.view==='sell')nextOrder();else{S.view='tables';render()}}},
   kdone(v){const[id,x]=v.split('|'),b=S.docs[id],i=b&&b.items[+x];if(!i)return;if(i.status==='sent'){i.status='done';i.doneAt=Date.now()}else{i.status='sent'}put(b)},
   kall(id){const b=S.docs[id],n=Date.now();b.items.forEach(i=>{if(i.status==='sent'){i.status='done';i.doneAt=n}});put(b)},
   beeptest(){beep()},
