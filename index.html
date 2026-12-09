@@ -399,9 +399,9 @@ function custSlip(b,k){const c=b.cust;if(!c)return '';const L=[];
   if(c.addr&&!k)L.push('ส่ง: '+esc(c.addr));if(c.map&&!k)L.push('มีหมุดแผนที่ในระบบ');if(c.note)L.push('หมายเหตุ: '+esc(c.note));
   return L.length?`<div class="hr"></div>${L.map(x=>`<div${k?' class="k"':''}>${x}</div>`).join('')}`:''}
 function custBox(b){const c=b.cust;if(!c)return '';return `<div class="cbox">${esc([c.name,c.phone].filter(Boolean).join(' · '))}${c.phone?` <a href="tel:${esc(c.phone)}">โทร</a>`:''}${c.time?`<br>มารับ: ${esc(c.time)}`:''}${c.addr?`<br>ส่ง: ${esc(c.addr)}`:''}${c.map?` <a href="${esc(c.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}${c.note?`<br>หมายเหตุ: ${esc(c.note)}`:''}</div>`}
-function ooOpts(m,sel){const o=[];(sel||[]).forEach(([g,i])=>{const G=(m.groups||[])[g],O=G&&G.opts&&G.opts[i];if(O)o.push({n:O.n,p:+O.p||0,s:O.s||'',q:+O.q||0,multi:!!G.multi})});return o}
+function ooOpts(m,sel){const o=[],at={};(sel||[]).forEach(([g,i])=>{const G=(m.groups||[])[g],O=G&&G.opts&&G.opts[i];if(!O)return;const key=g+'.'+i;if(at[key]!=null){if(G.multi)o[at[key]].k=Math.min(20,o[at[key]].k+1);return}at[key]=o.length;o.push({n:O.n,p:+O.p||0,s:O.s||'',q:+O.q||0,multi:!!G.multi,k:1})});return o}
 function ooLines(o){return o.items.map(it=>{const m=S.docs[it.m];if(!m||m._del)return {miss:true,q:it.q,name:'(เมนูถูกลบ)',price:0,n:it.n};const op=ooOpts(m,it.o);
-  return {q:it.q,n:it.n,price:+m.price+op.reduce((a,x)=>a+x.p,0),name:[m.name,...op.filter(x=>!x.multi).map(x=>x.n),...op.filter(x=>x.multi).map(x=>'+'+x.n)].join(' ')}})}
+  return {q:it.q,n:it.n,price:optPrice(m,op),name:optName(m,op)}})}
 let lastO=-1;
 function ooAlert(){const n=ooNew().length;if(lastO>=0&&n>lastO){ooBeep();toast('มีออเดอร์ออนไลน์ใหม่!')}lastO=n}
 const OTYPE={table:'สั่งที่โต๊ะ',pick:'มารับเอง',deliv:'ให้ไปส่ง'};
@@ -581,7 +581,7 @@ begin
         select data into m from pos_docs where id = it->>'menuId' and kind = 'menu';
         for r in select * from jsonb_array_elements(coalesce(m->'recipe', '[]'::jsonb) || coalesce(it->'opts', '[]'::jsonb)) loop
           if coalesce(r->>'s', '') <> '' and coalesce((r->>'q')::numeric, 0) <> 0 then
-            need := need || jsonb_build_object(r->>'s', coalesce((need->>(r->>'s'))::numeric, 0) + (r->>'q')::numeric * (it->>'qty')::numeric);
+            need := need || jsonb_build_object(r->>'s', coalesce((need->>(r->>'s'))::numeric, 0) + (r->>'q')::numeric * greatest(1, coalesce((r->>'k')::numeric, 1)) * (it->>'qty')::numeric);
           end if;
         end loop;
       end loop;
@@ -631,28 +631,31 @@ function vBill(){
   <button class="btn ok wide" data-act="pay" ${b.items.length?'':'disabled'}>ชำระเงิน ฿${fm(s)}</button></div></div></div></div>
   <div class="mobar"><span>${nItems(b)} ชิ้น · ฿${fm(s)}</span><a href="#billp">ดูบิล</a></div>`;
 }
+const optK=o=>Math.max(1,+o.k||1);
+const optPrice=(m,opts)=>+m.price+opts.reduce((a,o)=>a+(+o.p||0)*optK(o),0);
+const optName=(m,opts)=>[m.name,...opts.filter(o=>!o.multi).map(o=>o.n),...opts.filter(o=>o.multi).map(o=>'+'+o.n+(optK(o)>1?'×'+optK(o):''))].join(' ');
 function addItem(m,opts=[],qty=1,note='',bb){
   const b=bb||S.docs[S.bill];if(!b)return;
-  const key=opts.map(o=>o.n).join('|'),price=+m.price+opts.reduce((a,o)=>a+(+o.p||0),0);
-  const one=opts.filter(o=>!o.multi).map(o=>o.n),more=opts.filter(o=>o.multi).map(o=>'+'+o.n);
-  const name=[m.name,...one,...more].join(' ');
+  const key=opts.map(o=>o.n+(optK(o)>1?'×'+optK(o):'')).join('|'),price=optPrice(m,opts);
+  const name=optName(m,opts);
   const ex=b.items.find(i=>i.menuId===m.id&&i.status==='new'&&!i.note&&!note&&(i.ok||'')===key);
   if(ex)ex.qty+=qty;else b.items.push({k:uid(),menuId:m.id,name,price,qty,note,ok:key,opts,status:'new',kitchen:m.kitchen!==false});
   put(b);
 }
 function optModal(m){
-  const gs=m.groups,sel=gs.map(()=>new Set());let qty=1;
+  const gs=m.groups,sel=gs.map(()=>new Map());let qty=1;
   const draw=el=>{
-    const opts=[];gs.forEach((g,gi)=>sel[gi].forEach(oi=>{const o=g.opts[oi];if(o)opts.push({n:o.n,p:+o.p||0,s:o.s||'',q:+o.q||0,multi:!!g.multi})}));
-    const price=+m.price+opts.reduce((a,o)=>a+o.p,0),ok=gs.every((g,gi)=>g.multi||sel[gi].size===1);
+    const opts=[];gs.forEach((g,gi)=>[...sel[gi].keys()].sort((a,b)=>a-b).forEach(oi=>{const o=g.opts[oi];if(o)opts.push({n:o.n,p:+o.p||0,s:o.s||'',q:+o.q||0,multi:!!g.multi,k:g.multi?sel[gi].get(oi):1})}));
+    const price=optPrice(m,opts),ok=gs.every((g,gi)=>g.multi||sel[gi].size===1);
     el.querySelector('.sheet').innerHTML=`<div class="row"><h2 style="margin:0">${esc(m.name)}</h2><span class="sp"></span><b class="num" style="font-size:22px">฿${fm(price*qty)}</b></div>
-    ${gs.map((g,gi)=>`<label>${esc(g.name)} <small>${g.multi?'· เลือกได้หลายอย่าง':'· เลือก 1 อย่าง'}</small></label><div class="chips">${g.opts.map((o,oi)=>`<button data-g="${gi}" data-o="${oi}" style="${sel[gi].has(oi)?'background:var(--acc);color:#fff;border-color:var(--acc)':''};min-height:46px;font-size:16px">${esc(o.n)}${+o.p?` +${fm(o.p)}`:''}</button>`).join('')}</div>`).join('')}
+    ${gs.map((g,gi)=>`<label>${esc(g.name)} <small>${g.multi?'· เลือกได้หลายอย่าง · แตะซ้ำเพื่อเพิ่มจำนวน':'· เลือก 1 อย่าง'}</small></label><div class="chips">${g.opts.map((o,oi)=>{const c=sel[gi].get(oi)||0;return `<span style="display:inline-flex;gap:4px"><button data-g="${gi}" data-o="${oi}" style="${c?'background:var(--acc);color:#fff;border-color:var(--acc)':''};min-height:46px;font-size:16px">${esc(o.n)}${+o.p?` +${fm(o.p)}`:''}${g.multi&&c?` <b>×${c}</b>`:''}</button>${g.multi&&c?`<button data-gd="${gi}" data-o="${oi}" aria-label="ลดจำนวน" style="min-height:46px;min-width:42px;font-size:20px">−</button>`:''}</span>`}).join('')}</div>`).join('')}
     <label for="oN">หมายเหตุ</label><input id="oN" placeholder="เช่น ไม่เผ็ด, ใส่กล่อง" value="${esc(el.dataset.note||'')}">
     <div class="acts" style="align-items:center"><div class="qty" style="margin-right:auto"><button data-q="-1" aria-label="ลด">−</button><b style="min-width:2ch;text-align:center">${qty}</b><button data-q="1" aria-label="เพิ่ม">+</button></div>
     <button class="btn" data-x>ยกเลิก</button><button class="btn pri" data-ok ${ok?'':'disabled style="opacity:.5"'}>${ok?'เพิ่มลงบิล':'เลือก'+gs.filter((g,gi)=>!g.multi&&sel[gi].size!==1).map(g=>g.name).join(', ')}</button></div>`;
     el.querySelector('#oN').oninput=e=>el.dataset.note=e.target.value;
     el.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>{const gi=+x.dataset.g,oi=+x.dataset.o,g=gs[gi],s=sel[gi];
-      if(g.multi){s.has(oi)?s.delete(oi):s.add(oi)}else{s.clear();s.add(oi)}draw(el)});
+      if(g.multi){s.set(oi,Math.min(20,(s.get(oi)||0)+1))}else{s.clear();s.set(oi,1)}draw(el)});
+    el.querySelectorAll('[data-gd]').forEach(x=>x.onclick=()=>{const s=sel[+x.dataset.gd],oi=+x.dataset.o,c=(s.get(oi)||0)-1;c>0?s.set(oi,c):s.delete(oi);draw(el)});
     el.querySelectorAll('[data-q]').forEach(x=>x.onclick=()=>{qty=Math.max(1,qty+ +x.dataset.q);draw(el)});
     el.querySelector('[data-x]').onclick=close;
     el.querySelector('[data-ok]').onclick=()=>{if(!ok)return;close();addItem(m,opts,qty,(el.dataset.note||'').trim())};
@@ -722,7 +725,7 @@ function payModal(){
 }
 function nextNo(){const d=new Date(),pre=String(d.getFullYear()+543).slice(2)+pad(d.getMonth()+1)+pad(d.getDate()),n=Object.values(S.docs).filter(b=>b.kind==='bill'&&typeof b.no==='string'&&b.no.startsWith(pre+'-')).reduce((a,b)=>Math.max(a,parseInt(b.no.slice(pre.length+1))||0),0)+1;return pre+'-'+String(n).padStart(3,'0')}
 function applyStock(b,sign){
-  const need={};b.items.forEach(i=>{const m=S.docs[i.menuId];[...(m&&m.recipe||[]),...(i.opts||[])].forEach(r=>{if(r.s&&r.q)need[r.s]=(need[r.s]||0)+r.q*i.qty})});
+  const need={};b.items.forEach(i=>{const m=S.docs[i.menuId];[...(m&&m.recipe||[]),...(i.opts||[]).map(o=>({s:o.s,q:(+o.q||0)*optK(o)}))].forEach(r=>{if(r.s&&r.q)need[r.s]=(need[r.s]||0)+r.q*i.qty})});
   for(const id in need){const s=S.docs[id];if(s&&!s._del){s.qty=r3(s.qty-sign*need[id]);put(s,true)}}
 }
 
@@ -904,7 +907,7 @@ function repData(){
   const it={},use={},hr=Array(24).fill(0),day={};let cost=0;
   bs.forEach(b=>{hr[new Date(b.paidAt).getHours()]+=b.total;day[dk(b.paidAt)]=(day[dk(b.paidAt)]||0)+b.total;
     b.items.forEach(i=>{const k=i.name;it[k]=it[k]||{q:0,v:0};it[k].q+=i.qty;it[k].v+=i.price*i.qty;const m=S.docs[i.menuId];
-      [...(m&&m.recipe||[]),...(i.opts||[])].forEach(r=>{const s=S.docs[r.s];if(!s||!r.q)return;use[r.s]=(use[r.s]||0)+r.q*i.qty;cost+=(s.cost||0)*r.q*i.qty})})});
+      [...(m&&m.recipe||[]),...(i.opts||[]).map(o=>({s:o.s,q:(+o.q||0)*optK(o)}))].forEach(r=>{const s=S.docs[r.s];if(!s||!r.q)return;use[r.s]=(use[r.s]||0)+r.q*i.qty;cost+=(s.cost||0)*r.q*i.qty})})});
   const sum=bs.reduce((x,b)=>x+b.total,0);
   return{bs,it,use,hr,day,cost,sum,cash:bs.filter(b=>b.pay==='cash').reduce((x,b)=>x+b.total,0),disc:bs.reduce((x,b)=>x+(b.disc||0),0)};
 }

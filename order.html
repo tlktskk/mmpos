@@ -75,9 +75,9 @@ const S={shop:null,menu:[],cat:'',cart:LS.get('mm_cart',[]),mode:P.get('t')?'tab
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 function save(){LS.set('mm_cart',S.cart);LS.set('mm_mode',S.mode==='table'?'':S.mode)}
 const byId=id=>S.menu.find(m=>m.id===id);
-function lineOf(c){const m=byId(c.m);if(!m)return null;let p=+m.price;const one=[],more=[];
-  (c.o||[]).forEach(([g,o])=>{const G=m.groups[g],O=G&&G.opts[o];if(!O)return;p+=+O.p||0;(G.multi?more:one).push(G.multi?'+'+O.n:O.n)});
-  return {name:[m.name,...one,...more].join(' '),price:p}}
+function lineOf(c){const m=byId(c.m);if(!m)return null;let p=+m.price;const one=[],cnt=new Map();
+  (c.o||[]).forEach(([g,o])=>{const G=m.groups[g],O=G&&G.opts[o];if(!O)return;p+=+O.p||0;if(G.multi)cnt.set(O.n,(cnt.get(O.n)||0)+1);else one.push(O.n)});
+  return {name:[m.name,...one,...[...cnt].map(([n,k])=>'+'+n+(k>1?'×'+k:''))].join(' '),price:p}}
 const cartN=()=>S.cart.reduce((a,c)=>a+c.q,0);
 const cartT=()=>S.cart.reduce((a,c)=>{const l=lineOf(c);return a+(l?l.price*c.q:0)},0);
 function close(){$('#sheet').hidden=true;$('#sheet').innerHTML=''}
@@ -120,17 +120,18 @@ $('#barB').onclick=()=>cartSheet();
 function add(m,o,q,n){const key=JSON.stringify(o);const ex=S.cart.find(c=>c.m===m.id&&JSON.stringify(c.o)===key&&(c.n||'')===n);if(ex)ex.q+=q;else S.cart.push({m:m.id,o,q,n});save();render();toast('ใส่ตะกร้าแล้ว')}
 function pick(m){
   if(!m)return;
-  const sel=m.groups.map(()=>new Set());let q=1,note='';
+  const sel=m.groups.map(()=>new Map());let q=1,note='';
   const draw=s=>{
-    const o=[];m.groups.forEach((g,gi)=>[...sel[gi]].sort().forEach(oi=>o.push([gi,oi])));
+    const o=[];m.groups.forEach((g,gi)=>[...sel[gi].keys()].sort((a,b)=>a-b).forEach(oi=>{for(let k=0;k<sel[gi].get(oi);k++)o.push([gi,oi])}));
     const ok=m.groups.every((g,gi)=>g.multi||sel[gi].size===1),pr=+m.price+o.reduce((a,[g,i])=>a+(+m.groups[g].opts[i].p||0),0);
     s.querySelector('.sh').innerHTML=`<div class="row"><h2 style="margin:0">${esc(m.name)}</h2><span class="sp"></span><b style="font-size:21px">฿${fm(pr*q)}</b></div>
-    ${m.groups.map((g,gi)=>`<label>${esc(g.name)} · ${g.multi?'เลือกได้หลายอย่าง':'เลือก 1 อย่าง'}</label><div class="chips">${g.opts.map((x,oi)=>`<button class="${sel[gi].has(oi)?'on':''}" data-g="${gi}" data-o="${oi}">${esc(x.n)}${+x.p?' +'+fm(x.p):''}</button>`).join('')}</div>`).join('')}
+    ${m.groups.map((g,gi)=>`<label>${esc(g.name)} · ${g.multi?'เลือกได้หลายอย่าง (แตะซ้ำ = เพิ่มจำนวน)':'เลือก 1 อย่าง'}</label><div class="chips">${g.opts.map((x,oi)=>{const c=sel[gi].get(oi)||0;return `<span style="display:inline-flex;gap:4px"><button class="${c?'on':''}" data-g="${gi}" data-o="${oi}">${esc(x.n)}${+x.p?' +'+fm(x.p):''}${g.multi&&c?' <b>×'+c+'</b>':''}</button>${g.multi&&c?`<button data-gd="${gi}" data-o="${oi}" aria-label="ลดจำนวน" style="min-width:42px;font-size:20px">−</button>`:''}</span>`}).join('')}</div>`).join('')}
     <label for="pN">หมายเหตุ</label><input id="pN" maxlength="120" placeholder="เช่น ไม่เผ็ด ไม่ใส่ผัก" value="${esc(note)}">
     <div class="row" style="margin-top:16px"><div class="qty"><button data-q="-1" aria-label="ลด">−</button><b>${q}</b><button data-q="1" aria-label="เพิ่ม">+</button></div><span class="sp"></span>
     <button class="btn pri" id="pOk" ${ok?'':'disabled'}>${ok?'ใส่ตะกร้า':'เลือก'+m.groups.filter((g,gi)=>!g.multi&&sel[gi].size!==1).map(g=>g.name).join(', ')}</button></div>`;
     s.querySelector('#pN').oninput=e=>note=e.target.value;
-    s.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const gi=+b.dataset.g,oi=+b.dataset.o,st=sel[gi];if(m.groups[gi].multi){st.has(oi)?st.delete(oi):st.add(oi)}else{st.clear();st.add(oi)}draw(s)});
+    s.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const gi=+b.dataset.g,oi=+b.dataset.o,st=sel[gi];if(m.groups[gi].multi){st.set(oi,Math.min(20,(st.get(oi)||0)+1))}else{st.clear();st.set(oi,1)}draw(s)});
+    s.querySelectorAll('[data-gd]').forEach(b=>b.onclick=()=>{const st=sel[+b.dataset.gd],oi=+b.dataset.o,c=(st.get(oi)||0)-1;c>0?st.set(oi,c):st.delete(oi);draw(s)});
     s.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{q=Math.max(1,Math.min(50,q+ +b.dataset.q));draw(s)});
     s.querySelector('#pOk').onclick=()=>{if(!ok)return;close();add(m,o,q,note.trim())};
   };
