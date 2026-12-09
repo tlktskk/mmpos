@@ -261,7 +261,13 @@ function close(){const m=$('#modal');m.hidden=true;m.innerHTML=''}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)close()});
 function ask(msg,ok='ยืนยัน'){return new Promise(r=>modal(`<p style="font-size:18px">${esc(msg)}</p><div class="acts"><button class="btn" id="aN">ยกเลิก</button><button class="btn pri" id="aY">${esc(ok)}</button></div>`,m=>{m.querySelector('#aN').onclick=()=>{close();r(false)};m.querySelector('#aY').onclick=()=>{close();r(true)}}))}
-let ac;function beep(){try{ac=ac||new AudioContext();[0,.18].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.12)})}catch(e){}}
+let ac,acOut;function beep(){try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume();
+  if(!acOut){acOut=ac.createDynamicsCompressor();acOut.threshold.value=-30;acOut.ratio.value=12;const g=ac.createGain();g.gain.value=2.2;acOut.connect(g).connect(ac.destination)}
+  const t0=ac.currentTime+.02;[[1046,0],[1318,.17],[1568,.34],[1046,.75],[1318,.92],[1568,1.09]].forEach(([f,t])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;
+    g.gain.setValueAtTime(.0001,t0+t);g.gain.exponentialRampToValueAtTime(1,t0+t+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+t+.16);o.connect(g).connect(acOut);o.start(t0+t);o.stop(t0+t+.17)})}catch(e){}}
+function sayTH(t){try{if(!window.speechSynthesis)return;const v=speechSynthesis.getVoices().find(x=>/^th/i.test(x.lang));if(!v)return;const u=new SpeechSynthesisUtterance(t);u.voice=v;u.lang=v.lang;u.volume=1;u.rate=.95;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function ooBeep(){beep();setTimeout(()=>sayTH('มีออเดอร์ออนไลน์ใหม่'),1400)}
+document.addEventListener('pointerdown',()=>{try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume()}catch(e){}},{passive:true});
 function soft(){const a=document.activeElement;if(a&&$('#main').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){S.pend=true;return}render()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(S.pend){S.pend=false;soft()}},50));
 
@@ -396,7 +402,7 @@ function ooOpts(m,sel){const o=[];(sel||[]).forEach(([g,i])=>{const G=(m.groups|
 function ooLines(o){return o.items.map(it=>{const m=S.docs[it.m];if(!m||m._del)return {miss:true,q:it.q,name:'(เมนูถูกลบ)',price:0,n:it.n};const op=ooOpts(m,it.o);
   return {q:it.q,n:it.n,price:+m.price+op.reduce((a,x)=>a+x.p,0),name:[m.name,...op.filter(x=>!x.multi).map(x=>x.n),...op.filter(x=>x.multi).map(x=>'+'+x.n)].join(' ')}})}
 let lastO=-1;
-function ooAlert(){const n=ooNew().length;if(lastO>=0&&n>lastO){beep();setTimeout(beep,500);toast('มีออเดอร์ออนไลน์ใหม่!')}lastO=n}
+function ooAlert(){const n=ooNew().length;if(lastO>=0&&n>lastO){ooBeep();toast('มีออเดอร์ออนไลน์ใหม่!')}lastO=n}
 const OTYPE={table:'สั่งที่โต๊ะ',pick:'มารับเอง',deliv:'ให้ไปส่ง'};
 function vOnline(){
   const c=cfg(),day=Date.now()-86400000,all=list('oorder'),nw=all.filter(o=>o.status==='new').sort((a,b)=>a.at-b.at);
@@ -412,7 +418,7 @@ function vOnline(){
   ${o.bill&&S.docs[o.bill]&&S.docs[o.bill].status==='open'?`<button class="btn" data-act="bill" data-v="${o.bill}">เปิดบิล / เก็บเงิน</button>`:''}
   ${['accepted','ready','delivering'].includes(o.status)?`<button class="btn" data-act="oost" data-v="${o.id}|done">เสร็จแล้ว</button>`:''}</div></div>`};
   return `<section class="band"><div class="row"><h1>ออเดอร์ออนไลน์</h1><span class="muted">${c.online?'<b style="color:var(--ok)">เปิดรับอยู่</b>':'<b style="color:var(--acc)">ปิดรับอยู่</b> — ลูกค้าสั่งไม่ได้'}</span><span class="sp"></span>
-  <button class="btn ${c.online?'danger':'ok'}" data-act="ootoggle">${c.online?'ปิดรับออเดอร์':'เปิดรับออเดอร์'}</button><button class="btn" data-act="tab" data-v="settings">ลิงก์ / QR สั่งอาหาร</button></div>
+  <button class="btn ${c.online?'danger':'ok'}" data-act="ootoggle">${c.online?'ปิดรับออเดอร์':'เปิดรับออเดอร์'}</button><button class="btn" data-act="beeptest">ทดสอบเสียง</button><button class="btn" data-act="tab" data-v="settings">ลิงก์ / QR สั่งอาหาร</button></div>
   <h2 style="margin-top:18px">รอรับ (${nw.length})</h2><div class="kgrid" style="margin-top:8px">${nw.map(card).join('')||'<p class="muted">ยังไม่มีออเดอร์ใหม่ — มีเข้ามาจะมีเสียงเตือนทุกเครื่อง</p>'}</div>
   ${act.length?`<h2 style="margin-top:22px">กำลังทำ (${act.length})</h2><div class="kgrid" style="margin-top:8px">${act.map(card).join('')}</div>`:''}
   ${old.length?`<h2 style="margin-top:22px">ล่าสุด</h2><div class="kgrid" style="margin-top:8px;opacity:.75">${old.map(card).join('')}</div>`:''}</section>`;
@@ -877,7 +883,7 @@ function render(){
   window.scrollTo(0,y);const nb=document.querySelector('.blist');if(nb)nb.scrollTop=by;
 }
 setInterval(()=>{if(['sell','tables','kitchen','bill','online'].includes(S.view))soft()},30000);
-setInterval(()=>{if(ooNew().length)beep()},20000);
+setInterval(()=>{if(ooNew().length)ooBeep()},20000);
 
 const A={
   start(v){const n=$('#wN').value.trim();if(!n){toast('ใส่ชื่อร้านก่อน');$('#wN').focus();return}const t=Math.max(1,Math.min(200,parseInt($('#wT').value)||8));
@@ -917,7 +923,7 @@ const A={
   async cancelbill(){const b=S.docs[S.bill];if(!b.items.length||await ask('ยกเลิกบิล'+(b.table?'โต๊ะ '+b.table:'นี้')+' ทั้งบิล?','ยกเลิกบิล')){del(b);if(S.view==='sell')nextOrder();else{S.view='tables';render()}}},
   kdone(v){const[id,x]=v.split('|'),b=S.docs[id],i=b&&b.items[+x];if(!i)return;if(i.status==='sent'){i.status='done';i.doneAt=Date.now()}else{i.status='sent'}put(b)},
   kall(id){const b=S.docs[id],n=Date.now();b.items.forEach(i=>{if(i.status==='sent'){i.status='done';i.doneAt=n}});put(b)},
-  beeptest(){beep()},
+  beeptest(){ooBeep()},
   menuedit(v){menuModal(v)},
   stockedit(v){stockModal(v)},
   stockin(v){stockInModal(v)},
