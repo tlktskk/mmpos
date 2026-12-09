@@ -411,7 +411,7 @@ function vOnline(){
   const card=o=>{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);return `<div class="oo ${o.status==='new'?'new':''}"><h3><span>${o.type==='table'?'โต๊ะ '+esc(o.table):esc(OTYPE[o.type])+' · '+esc(o.name)}</span><small class="muted" style="font-size:14px">#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)} · ${mins(o.at)}</small></h3>
   ${o.type!=='table'?`<div class="cbox">${esc(o.phone)} <a href="tel:${esc(o.phone)}">โทร</a>${o.time?`<br>มารับ: ${esc(o.time)}`:''}${o.addr?`<br>ส่ง: ${esc(o.addr)}`:''}${o.map?` <a href="${esc(o.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}</div>`:''}
   <ul>${L.map(l=>`<li${l.miss?' style="color:var(--acc)"':''}><b>${l.q} ×</b> ${esc(l.name)}${l.n?` <i class="muted">(${esc(l.n)})</i>`:''}</li>`).join('')}</ul>
-  ${o.note?`<div><b>ฝากบอก:</b> ${esc(o.note)}</div>`:''}${o.type==='deliv'&&(o.rout||o.rdone)?`<div style="color:var(--ok);font-weight:700">🛵 ${o.rdone?'ไรเดอร์ส่งแล้ว '+hm(o.rdone)+' · '+(o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด'):'ไรเดอร์ออกไปส่งแล้ว '+hm(o.rout)}</div>`:''}<div><b>รวม ฿${fm(tot)}</b> ${o.why?`<span style="color:var(--acc)">· ${esc(o.why)}</span>`:''}</div>
+  ${o.note?`<div><b>ฝากบอก:</b> ${esc(o.note)}</div>`:''}${o.type==='deliv'&&(o.rout||o.rdone)?`<div style="color:var(--ok);font-weight:700">🛵 ${o.rdone?'ไรเดอร์ส่งแล้ว '+hm(o.rdone)+' · '+(o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด')+(o.billNo?' · ปิดบิล '+o.billNo:''):'ไรเดอร์ออกไปส่งแล้ว '+hm(o.rout)}</div>`:''}<div><b>รวม ฿${fm(tot)}</b> ${o.why?`<span style="color:var(--acc)">· ${esc(o.why)}</span>`:''}</div>
   <div class="acts">${o.status==='new'?`<button class="btn ok" data-act="ooacc" data-v="${o.id}">รับออเดอร์ + ส่งครัว</button><button class="btn danger" data-act="oorej" data-v="${o.id}">ปฏิเสธ</button>`:''}
   ${o.status==='accepted'&&o.type==='pick'?`<button class="btn pri" data-act="oost" data-v="${o.id}|ready">แจ้งลูกค้า: พร้อมให้มารับ</button>`:''}
   ${o.status==='accepted'&&o.type==='deliv'?`<button class="btn pri" data-act="oost" data-v="${o.id}|delivering">แจ้งลูกค้า: กำลังไปส่ง</button>`:''}
@@ -541,7 +541,7 @@ begin
   return jsonb_build_object('shop', c->>'name', 'orders', coalesce((select jsonb_agg(jsonb_build_object(
       'id', data->>'id', 'status', data->>'status', 'name', data->>'name', 'phone', data->>'phone',
       'addr', data->>'addr', 'map', data->>'map', 'note', data->>'note', 'at', data->'at',
-      'lines', coalesce(data->'lines','[]'::jsonb), 'total', data->'total', 'rdone', data->'rdone', 'rpay', data->>'rpay')
+      'lines', coalesce(data->'lines','[]'::jsonb), 'total', data->'total', 'rdone', data->'rdone', 'rpay', data->>'rpay', 'billNo', data->>'billNo')
       order by (data->>'at')::bigint)
     from pos_docs where kind = 'oorder' and data->>'type' = 'deliv'
       and (data->>'status' in ('accepted','delivering')
@@ -550,7 +550,9 @@ end $$;
 
 create or replace function public.rider_set(k text, oid text, st text, pay text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare c jsonb; o jsonb; now_ms bigint := (extract(epoch from clock_timestamp())*1000)::bigint; ch jsonb;
+declare c jsonb; o jsonb; b jsonb; ch jsonb; it jsonb; r jsonb; m jsonb; need jsonb := '{}'; sk text; sd jsonb;
+  now_ms bigint := (extract(epoch from clock_timestamp())*1000)::bigint; tot numeric; pre text; n int; bno text := null; u bigint;
+  bkk timestamp := clock_timestamp() at time zone 'Asia/Bangkok';
 begin
   select data into c from pos_docs where id = 'cfg_main';
   if c is null or length(coalesce(c->>'rkey','')) < 16 or k is distinct from c->>'rkey' then raise exception 'key'; end if;
@@ -560,10 +562,42 @@ begin
     ch := jsonb_build_object('status', 'delivering', 'rout', now_ms);
   elsif st = 'done' and o->>'status' in ('accepted','delivering') then
     ch := jsonb_build_object('status', 'done', 'rdone', now_ms, 'rpay', case when pay = 'transfer' then 'transfer' else 'cash' end);
+    -- ปิดบิลให้เลย พร้อมรันเลขที่บิล (รูปแบบเดียวกับ mmPOS: ปีพ.ศ.2หลัก+เดือน+วัน-ลำดับ)
+    select data into b from pos_docs where id = o->>'bill' and kind = 'bill' for update;
+    if b is not null and b->>'status' = 'open' then
+      perform pg_advisory_xact_lock(hashtext('mmpos_billno'));
+      select coalesce(sum((i->>'price')::numeric * (i->>'qty')::numeric), 0) into tot from jsonb_array_elements(b->'items') i;
+      pre := lpad(((extract(year from bkk)::int + 543) % 100)::text, 2, '0') || to_char(bkk, 'MMDD');
+      select coalesce(max(nullif(substring(data->>'no' from length(pre) + 2), '')::int), 0) + 1 into n
+        from pos_docs where kind = 'bill' and data->>'no' like pre || '-%';
+      bno := pre || '-' || lpad(n::text, 3, '0');
+      u := greatest(now_ms, coalesce((b->>'_u')::bigint, 0) + 1);
+      update pos_docs set data = data || jsonb_build_object('status', 'paid', 'paidAt', now_ms, 'no', bno, 'disc', 0, 'total', tot,
+          'pay', case when pay = 'transfer' then 'qr' else 'cash' end, 'recv', tot, 'byRider', true, 'wantR', false, '_u', u),
+        updated_at = u where id = b->>'id';
+      -- ตัดสต็อกตามสูตรเมนู + ตัวเลือก (เหมือนตอนเก็บเงินใน mmPOS)
+      for it in select * from jsonb_array_elements(b->'items') loop
+        select data into m from pos_docs where id = it->>'menuId' and kind = 'menu';
+        for r in select * from jsonb_array_elements(coalesce(m->'recipe', '[]'::jsonb) || coalesce(it->'opts', '[]'::jsonb)) loop
+          if coalesce(r->>'s', '') <> '' and coalesce((r->>'q')::numeric, 0) <> 0 then
+            need := need || jsonb_build_object(r->>'s', coalesce((need->>(r->>'s'))::numeric, 0) + (r->>'q')::numeric * (it->>'qty')::numeric);
+          end if;
+        end loop;
+      end loop;
+      for sk in select jsonb_object_keys(need) loop
+        select data into sd from pos_docs where id = sk and kind = 'stock' for update;
+        if sd is not null and not coalesce((sd->>'_del')::boolean, false) then
+          u := greatest(now_ms, coalesce((sd->>'_u')::bigint, 0) + 1);
+          update pos_docs set data = data || jsonb_build_object('qty', round((coalesce((sd->>'qty')::numeric, 0) - (need->>sk)::numeric), 3), '_u', u),
+            updated_at = u where id = sk;
+        end if;
+      end loop;
+      ch := ch || jsonb_build_object('billNo', bno);
+    end if;
   else raise exception 'state'; end if;
   ch := ch || jsonb_build_object('_u', greatest(now_ms, coalesce((o->>'_u')::bigint,0) + 1));
   update pos_docs set data = data || ch, updated_at = (ch->>'_u')::bigint where id = oid;
-  return jsonb_build_object('ok', true);
+  return jsonb_build_object('ok', true, 'no', bno);
 end $$;
 
 revoke all on function public.rider_orders(text) from public;
@@ -685,7 +719,7 @@ function payModal(){
     upd();setTimeout(()=>R.focus(),50);
   });
 }
-function nextNo(){const d=new Date(),key=dk(d),n=list('bill').filter(b=>b.paidAt&&b.no&&dk(b.paidAt)===key).length+1;return String(d.getFullYear()+543).slice(2)+pad(d.getMonth()+1)+pad(d.getDate())+'-'+String(n).padStart(3,'0')}
+function nextNo(){const d=new Date(),pre=String(d.getFullYear()+543).slice(2)+pad(d.getMonth()+1)+pad(d.getDate()),n=Object.values(S.docs).filter(b=>b.kind==='bill'&&typeof b.no==='string'&&b.no.startsWith(pre+'-')).reduce((a,b)=>Math.max(a,parseInt(b.no.slice(pre.length+1))||0),0)+1;return pre+'-'+String(n).padStart(3,'0')}
 function applyStock(b,sign){
   const need={};b.items.forEach(i=>{const m=S.docs[i.menuId];[...(m&&m.recipe||[]),...(i.opts||[])].forEach(r=>{if(r.s&&r.q)need[r.s]=(need[r.s]||0)+r.q*i.qty})});
   for(const id in need){const s=S.docs[id];if(s&&!s._del){s.qty=r3(s.qty-sign*need[id]);put(s,true)}}
