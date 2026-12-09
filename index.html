@@ -467,7 +467,8 @@ language sql security definer set search_path = public stable as $$
         order by coalesce(nullif(data->>'cat',''),'อื่นๆ'), data->>'name')
       from pos_docs
       where kind = 'menu' and coalesce((data->>'_del')::boolean,false) = false
-        and coalesce((data->>'active')::boolean,true) and coalesce((data->>'online')::boolean,true)), '[]'::jsonb));
+        and coalesce((data->>'active')::boolean,true) and coalesce((data->>'online')::boolean,true)
+        and (select coalesce(jsonb_array_length(c.data->'ocats'),0) = 0 or c.data->'ocats' ? coalesce(nullif(pos_docs.data->>'cat',''),'อื่นๆ') from pos_docs c where c.id = 'cfg_main')), '[]'::jsonb));
 $$;
 
 create or replace function public.place_order(o jsonb) returns jsonb
@@ -492,6 +493,7 @@ begin
   for it in select * from jsonb_array_elements(o->'items') loop
     select data into m from pos_docs where id = it->>'m' and kind = 'menu';
     if m is null or coalesce((m->>'_del')::boolean,false) or not coalesce((m->>'active')::boolean,true) then raise exception 'menu'; end if;
+    if coalesce(jsonb_array_length(c->'ocats'),0) > 0 and not (c->'ocats' ? coalesce(nullif(m->>'cat',''),'อื่นๆ')) then raise exception 'menu'; end if;
     if coalesce((it->>'q')::int,0) not between 1 and 50 then raise exception 'qty'; end if;
     items := items || jsonb_build_array(jsonb_build_object(
       'm', it->>'m', 'q', (it->>'q')::int,
@@ -838,6 +840,7 @@ function vSettings(){setTimeout(hlpStatus,0);
   <label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="oOn" style="width:22px;min-height:22px" ${c.online?'checked':''}> เปิดรับออเดอร์ออนไลน์</label>
   <label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="oPk" style="width:22px;min-height:22px" ${c.opick!==false?'checked':''}> ให้สั่งแล้วมารับเองได้</label>
   <label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="oDl" style="width:22px;min-height:22px" ${c.odeliv!==false?'checked':''}> ให้สั่งให้ร้านไปส่งได้</label>
+  <label>หมวดที่ขายออนไลน์ (ไม่ติ๊กเลย = ทุกหมวด)</label><div class="chips" id="oCats">${[...new Set(list('menu').map(m=>m.cat||'อื่นๆ'))].sort((a,b)=>a.localeCompare(b,'th')).map(x=>`<label style="display:flex;gap:6px;align-items:center;color:var(--ink);margin:0 10px 4px 0"><input type="checkbox" value="${esc(x)}" style="width:20px;min-height:20px" ${(c.ocats||[]).includes(x)?'checked':''}> ${esc(x)}</label>`).join('')}</div>
   <label for="oNt">ข้อความถึงลูกค้า (เช่น ค่าส่ง เขตที่ส่ง เวลาเปิด)</label><input id="oNt" maxlength="200" value="${esc(c.onote||'')}" placeholder="เช่น ส่งฟรีในเขตเทศบาล นอกเขตค่าส่ง 20 บาท">
   <p style="word-break:break-all"><a href="${esc(ORDER_URL())}" target="_blank" rel="noopener">${esc(ORDER_URL())}</a></p>
   <div class="acts"><button class="btn" data-act="oocopy">คัดลอกลิงก์</button><button class="btn" data-act="ooqr">พิมพ์ QR ทุกโต๊ะ</button><button class="btn pri" data-act="oosave">บันทึก</button></div>
@@ -902,7 +905,7 @@ const A={
   ooqr(){qrSheet()},
   oocopy(){navigator.clipboard.writeText(ORDER_URL()).then(()=>toast('คัดลอกลิงก์แล้ว'),()=>toast('คัดลอกไม่ได้'))},
   oosql(){navigator.clipboard.writeText(OSQL).then(()=>toast('คัดลอก SQL แล้ว'),()=>toast('คัดลอกไม่ได้'))},
-  oosave(){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{online:$('#oOn').checked,opick:$('#oPk').checked,odeliv:$('#oDl').checked,onote:$('#oNt').value.trim().slice(0,200)}));toast('บันทึกแล้ว')},
+  oosave(){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{online:$('#oOn').checked,opick:$('#oPk').checked,odeliv:$('#oDl').checked,onote:$('#oNt').value.trim().slice(0,200),ocats:[...document.querySelectorAll('#oCats input:checked')].map(x=>x.value)}));toast('บันทึกแล้ว')},
   send(){needT(()=>{const b=S.docs[S.bill];sendKitchen(b,S.view==='sell');if(S.view==='sell')nextOrder('ส่งครัวแล้ว · '+tLabel(b.table))})},
   hold(){needT(()=>{const b=S.docs[S.bill];nextOrder('พักบิล '+tLabel(b.table)+' แล้ว')})},
   check(){needT(()=>{const b=S.docs[S.bill];reqPrint(b,'c',0,()=>printCheck(b))})},
