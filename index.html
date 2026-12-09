@@ -741,11 +741,69 @@ function vMenu(){
   const all=list('menu'),cats=[...new Set(all.map(m=>m.cat||'อื่นๆ'))].sort((a,b)=>a.localeCompare(b,'th'));if(S.mcat&&!cats.includes(S.mcat))S.mcat='';
   const ms=all.filter(m=>!S.mcat||(m.cat||'อื่นๆ')===S.mcat).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'','th')||a.name.localeCompare(b.name,'th'));
   const cost=m=>(m.recipe||[]).reduce((a,r)=>{const s=S.docs[r.s];return a+(s&&!s._del?(s.cost||0)*r.q:0)},0);
-  return `<section class="band"><div class="row"><h1>เมนู</h1><span class="muted">${ms.length} รายการ</span><span class="sp"></span>${list('menu').some(m=>m.sample)?'<button class="btn danger" data-act="clearsample">ลบเมนูตัวอย่าง</button>':''}<button class="btn pri" data-act="menuedit" data-v="">+ เพิ่มเมนู</button></div>
+  return `<section class="band"><div class="row"><h1>เมนู</h1><span class="muted">${ms.length} รายการ</span><span class="sp"></span>${list('menu').some(m=>m.sample)?'<button class="btn danger" data-act="clearsample">ลบเมนูตัวอย่าง</button>':''}<button class="btn" data-act="tpls">ชุดตัวเลือก (${tpls().length})</button><button class="btn pri" data-act="menuedit" data-v="">+ เพิ่มเมนู</button></div>
   <div class="cats" style="margin-top:12px;flex-wrap:wrap"><button data-act="mcat" data-v="" class="${S.mcat?'':'on'}">ทั้งหมด (${all.length})</button>${cats.map(c=>`<button data-act="mcat" data-v="${esc(c)}" class="${S.mcat===c?'on':''}">${esc(c)} (${all.filter(m=>(m.cat||'อื่นๆ')===c).length})</button>`).join('')}</div>
   <div class="card" style="margin-top:12px;padding:6px 12px"><table class="stack"><thead><tr><th>เมนู</th><th>หมวด</th><th class="num">ราคา</th><th class="num">ต้นทุนวัตถุดิบ</th><th>ส่งครัว</th><th></th></tr></thead><tbody>
-  ${ms.map(m=>{const c=cost(m);return `<tr style="${m.active===false?'opacity:.5':''}"><td><b>${esc(m.name)}</b>${m.active===false?' <small class="muted">(ปิดขาย)</small>':''}${(m.groups||[]).map(g=>`<div class="muted" style="font-size:13px">${esc(g.name)}: ${g.opts.map(o=>esc(o.n)+(o.p?' +'+fm(o.p):'')).join(', ')}</div>`).join('')}</td><td>${esc(m.cat||'อื่นๆ')}</td><td class="num">฿${fm(m.price)}</td><td class="num">${c?'฿'+fm(Math.round(c*100)/100)+' <small class="muted">('+Math.round(c/m.price*100)+'%)</small>':'—'}</td><td>${m.kitchen!==false?'ใช่':'ไม่'}</td><td><button class="btn sm" data-act="menuedit" data-v="${m.id}">แก้ไข</button></td></tr>`}).join('')}
+  ${ms.map(m=>{const c=cost(m);return `<tr style="${m.active===false?'opacity:.5':''}"><td><b>${esc(m.name)}</b>${m.active===false?' <small class="muted">(ปิดขาย)</small>':''}${(m.groups||[]).map(g=>`<div class="muted" style="font-size:13px">${g.tpl?'🔗 ':''}${esc(g.name)}: ${g.opts.map(o=>esc(o.n)+(o.p?' +'+fm(o.p):'')).join(', ')}</div>`).join('')}</td><td>${esc(m.cat||'อื่นๆ')}</td><td class="num">฿${fm(m.price)}</td><td class="num">${c?'฿'+fm(Math.round(c*100)/100)+' <small class="muted">('+Math.round(c/m.price*100)+'%)</small>':'—'}</td><td>${m.kitchen!==false?'ใช่':'ไม่'}</td><td><button class="btn sm" data-act="menuedit" data-v="${m.id}">แก้ไข</button></td></tr>`}).join('')}
   </tbody></table>${ms.length?'':'<div class="empty">ยังไม่มีเมนู</div>'}</div></section>`;
+}
+/* ---------- ชุดตัวเลือก (ใช้ซ้ำหลายเมนู แก้ที่เดียวอัปเดตทุกเมนู) ---------- */
+const tpls=()=>list('otpl').sort((a,b)=>a.name.localeCompare(b.name,'th'));
+const tplUse=id=>list('menu').filter(m=>(m.groups||[]).some(g=>g.tpl===id));
+const tplGroup=t=>({tpl:t.id,name:t.name,multi:!!t.multi,opts:JSON.parse(JSON.stringify(t.opts||[]))});
+function tplSync(t){const ms=tplUse(t.id);ms.forEach(m=>{m.groups=m.groups.map(g=>g.tpl===t.id?tplGroup(t):g);put(m,true)});return ms.length}
+function tplList(){
+  const ts=tpls();
+  modal(`<h2>ชุดตัวเลือก</h2><p class="muted" style="margin-top:0">สร้างกลุ่มตัวเลือกที่ใช้บ่อยไว้ครั้งเดียว เช่น เนื้อสัตว์ / เพิ่มไข่ / ระดับความเผ็ด แล้วใส่ให้หลายเมนูพร้อมกัน แก้ราคาหรือตัวเลือกในชุด ทุกเมนูที่ใช้ชุดนี้จะเปลี่ยนตามทันที</p>
+  ${ts.map(t=>{const n=tplUse(t.id).length;return `<div class="card" style="padding:10px 12px;margin-top:8px;background:var(--bg)"><div class="row"><b style="font-size:17px">${esc(t.name)}</b><small class="muted">${t.multi?'เลือกได้หลายอย่าง':'เลือก 1 อย่าง'} · ใช้อยู่ ${n} เมนู</small><span class="sp"></span>
+  <button class="btn sm pri" data-ta="${t.id}">เลือกเมนูที่ใช้ชุดนี้</button><button class="btn sm" data-te="${t.id}">แก้ไข</button></div><div class="muted" style="margin-top:4px">${t.opts.map(o=>esc(o.n)+(o.p?' +'+fm(o.p):'')).join(' · ')}</div></div>`}).join('')||'<p class="muted">ยังไม่มีชุดตัวเลือก</p>'}
+  <div class="acts"><button class="btn" id="tX">ปิด</button><button class="btn" id="tPre">+ ชุดสำเร็จรูป (เนื้อสัตว์ / เพิ่มไข่)</button><button class="btn pri" id="tN">+ สร้างชุดใหม่</button></div>`,el=>{
+    el.querySelector('#tX').onclick=()=>{close();render()};el.querySelector('#tN').onclick=()=>tplEdit('');
+    el.querySelector('#tPre').onclick=()=>{const st=list('stock'),find=k=>{const x=st.find(s=>s.name.includes(k));return x?x.id:''};
+      const mk=(name,multi,opts)=>{if(tpls().some(t=>t.name===name))return;put({id:uid(),kind:'otpl',name,multi,opts},true)};
+      mk('เนื้อสัตว์',false,[['หมูสับ',0,'หมูสับ'],['หมูชิ้น',0,'หมูชิ้น'],['ไก่',0,'ไก่'],['กุ้ง',20,'กุ้ง'],['หมึก',20,'หมึก'],['เนื้อ',20,'เนื้อ']].map(([n,p,k])=>{const s=find(k);return{n,p,s,q:s?.1:0}}));
+      const egg=find('ไข่');mk('เพิ่ม',true,[{n:'ไข่ดาว',p:10,s:egg,q:egg?1:0},{n:'ไข่เจียว',p:15,s:egg,q:egg?2:0},{n:'พิเศษ',p:10,s:'',q:0}]);
+      persist();tplList()};
+    el.querySelectorAll('[data-te]').forEach(b=>b.onclick=()=>tplEdit(b.dataset.te));
+    el.querySelectorAll('[data-ta]').forEach(b=>b.onclick=()=>tplApply(b.dataset.ta));
+  });
+}
+function tplEdit(id){
+  const t0=id?S.docs[id]:{id:uid(),kind:'otpl',name:'',multi:false,opts:[{n:'',p:0,s:'',q:0}]},t=JSON.parse(JSON.stringify(t0)),stocks=list('stock'),used=id?tplUse(id).length:0;
+  const sOpt=v=>`<option value="">— ไม่ตัดสต็อก —</option>`+stocks.map(s=>`<option value="${s.id}" ${s.id===v?'selected':''}>${esc(s.name)} (${esc(s.unit)})</option>`).join('');
+  modal('',el=>{const draw=()=>{el.querySelector('.sheet').innerHTML=`<h2>${id?'แก้ชุดตัวเลือก':'สร้างชุดตัวเลือก'}</h2>${used?`<p class="muted" style="margin-top:0">ชุดนี้ใช้อยู่ ${used} เมนู — บันทึกแล้วทุกเมนูจะเปลี่ยนตาม</p>`:''}
+    <div class="row"><input id="tNm" value="${esc(t.name)}" placeholder="ชื่อชุด เช่น เนื้อสัตว์" style="flex:2;min-width:140px"><select id="tMu" style="flex:2;min-width:160px"><option value="one" ${t.multi?'':'selected'}>เลือก 1 อย่าง (ต้องเลือก)</option><option value="multi" ${t.multi?'selected':''}>เลือกได้หลายอย่าง (ไม่บังคับ)</option></select></div>
+    <label>ตัวเลือก · ราคาบวกเพิ่ม · วัตถุดิบที่ตัดสต็อก · ปริมาณ</label>
+    ${t.opts.map((o,i)=>`<div class="row" style="margin-top:6px;gap:6px"><input data-n="${i}" value="${esc(o.n)}" placeholder="ชื่อตัวเลือก" style="flex:2;min-width:110px"><input data-p="${i}" value="${o.p||''}" placeholder="+บาท" inputmode="decimal" style="flex:1;min-width:70px" aria-label="บวกราคา"><select data-s="${i}" style="flex:2;min-width:120px">${sOpt(o.s)}</select><input data-q="${i}" value="${o.q||''}" placeholder="ใช้" inputmode="decimal" style="flex:1;min-width:60px" aria-label="ปริมาณ"><button class="btn sm danger" data-x="${i}" aria-label="ลบ">✕</button></div>`).join('')}
+    <button class="btn sm" id="tAdd" style="margin-top:8px">+ ตัวเลือก</button>
+    <div class="acts">${id?'<button class="btn danger" id="tDel" style="margin-right:auto">ลบชุด</button>':''}<button class="btn" id="tBack">กลับ</button><button class="btn pri" id="tSave">บันทึก</button></div>`;
+    const q=x=>el.querySelector(x);
+    q('#tNm').oninput=e=>t.name=e.target.value;q('#tMu').onchange=e=>t.multi=e.target.value==='multi';
+    el.querySelectorAll('[data-n]').forEach(x=>x.oninput=()=>t.opts[x.dataset.n].n=x.value);
+    el.querySelectorAll('[data-p]').forEach(x=>x.oninput=()=>t.opts[x.dataset.p].p=parseFloat(x.value)||0);
+    el.querySelectorAll('[data-q]').forEach(x=>x.oninput=()=>t.opts[x.dataset.q].q=parseFloat(x.value)||0);
+    el.querySelectorAll('[data-s]').forEach(x=>x.onchange=()=>{const o=t.opts[x.dataset.s];o.s=x.value;if(o.s&&!o.q){o.q=.1;draw()}});
+    el.querySelectorAll('[data-x]').forEach(x=>x.onclick=()=>{t.opts.splice(+x.dataset.x,1);draw()});
+    q('#tAdd').onclick=()=>{t.opts.push({n:'',p:0,s:'',q:0});draw()};q('#tBack').onclick=tplList;
+    if(q('#tDel'))q('#tDel').onclick=async()=>{if(!await ask('ลบชุด "'+t0.name+'"? เมนูที่ใช้อยู่จะยังมีตัวเลือกเดิม แต่จะไม่อัปเดตตามชุดอีก','ลบชุด'))return;
+      tplUse(t0.id).forEach(m=>{m.groups.forEach(g=>{if(g.tpl===t0.id)delete g.tpl});put(m,true)});del(t0);tplList()};
+    q('#tSave').onclick=()=>{t.name=(t.name||'').trim();t.opts=t.opts.filter(o=>(o.n||'').trim()).map(o=>({n:o.n.trim(),p:+o.p||0,s:o.s||'',q:o.s?(+o.q||0):0}));
+      if(!t.name||!t.opts.length){toast('ใส่ชื่อชุดและตัวเลือกอย่างน้อย 1 อย่าง');return}
+      t.multi=!!t.multi;put(t,true);const n=tplSync(t);persist();toast(n?'บันทึกแล้ว · อัปเดต '+n+' เมนู':'บันทึกชุดแล้ว');id?tplList():tplApply(t.id)};
+  };draw()});
+}
+function tplApply(id){
+  const t=S.docs[id],all=list('menu'),cats=[...new Set(all.map(m=>m.cat||'อื่นๆ'))].sort((a,b)=>a.localeCompare(b,'th')),on=new Set(tplUse(id).map(m=>m.id));
+  modal(`<h2>ใช้ชุด "${esc(t.name)}" กับเมนูไหนบ้าง</h2><p class="muted" style="margin-top:0">ติ๊กเมนูที่ต้องการ (ติ๊กชื่อหมวดเพื่อเลือกทั้งหมวด) — เอาติ๊กออกเพื่อถอดชุดนี้ออกจากเมนูนั้น</p>
+  <div id="tpM" style="max-height:55vh;overflow:auto">${cats.map(c=>{const ms=all.filter(m=>(m.cat||'อื่นๆ')===c).sort((a,b)=>a.name.localeCompare(b.name,'th'));return `<div style="margin-top:10px"><label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-weight:700;margin:0"><input type="checkbox" data-cat="${esc(c)}" style="width:22px;min-height:22px" ${ms.every(m=>on.has(m.id))?'checked':''}> ${esc(c)} (${ms.length})</label>
+  <div class="chips" style="margin:6px 0 0 30px">${ms.map(m=>`<label style="display:flex;gap:6px;align-items:center;color:var(--ink);margin:0 12px 4px 0"><input type="checkbox" data-m="${m.id}" data-c="${esc(c)}" style="width:20px;min-height:20px" ${on.has(m.id)?'checked':''}> ${esc(m.name)}</label>`).join('')}</div></div>`}).join('')}</div>
+  <div class="acts"><button class="btn" id="aB">กลับ</button><button class="btn pri" id="aS">บันทึก</button></div>`,el=>{
+    el.querySelectorAll('[data-cat]').forEach(x=>x.onchange=()=>el.querySelectorAll(`[data-m][data-c="${CSS.escape(x.dataset.cat)}"]`).forEach(y=>y.checked=x.checked));
+    el.querySelector('#aB').onclick=tplList;
+    el.querySelector('#aS').onclick=()=>{let add=0,rem=0;el.querySelectorAll('[data-m]').forEach(x=>{const m=S.docs[x.dataset.m];if(!m)return;const has=(m.groups||[]).some(g=>g.tpl===id);
+      if(x.checked&&!has){m.groups=[...(m.groups||[]),tplGroup(t)];put(m,true);add++}else if(!x.checked&&has){m.groups=m.groups.filter(g=>g.tpl!==id);put(m,true);rem++}});
+      persist();close();render();toast('ใส่ชุดให้ '+add+' เมนู'+(rem?' · ถอดออก '+rem+' เมนู':''))};
+  });
 }
 function menuModal(id){
   const m0=id?S.docs[id]:{id:uid(),kind:'menu',name:'',price:'',cat:S.mcat||'',kitchen:true,active:true,recipe:[]};
@@ -756,7 +814,7 @@ function menuModal(id){
   <div><label>&nbsp;</label><label style="display:flex;gap:8px;color:var(--ink);margin:0"><input type="checkbox" id="fK" style="width:22px;min-height:22px" ${m.kitchen!==false?'checked':''}> ต้องส่งเข้าครัว/บาร์ทำ</label><label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="fA" style="width:22px;min-height:22px" ${m.active!==false?'checked':''}> เปิดขาย</label></div></div>
   <label>สูตร — วัตถุดิบที่ตัดสต็อกต่อ 1 ที่</label><div id="rec">${recH()}</div>${stocks.length?'<button class="btn sm" id="rAdd" style="margin-top:8px">+ เพิ่มวัตถุดิบ</button>':'<p class="muted">เพิ่มวัตถุดิบในแท็บ สต็อก ก่อน</p>'}
   <label style="margin-top:18px">ตัวเลือก — เช่น เลือกเนื้อสัตว์ หรือเพิ่มไข่ดาว (ราคาที่ใส่คือราคาที่บวกเพิ่มจากราคาเมนู)</label><div id="grp"></div>
-  <div class="row" style="margin-top:8px"><button class="btn sm" id="gAdd">+ กลุ่มตัวเลือกใหม่</button><button class="btn sm" id="gMeat">+ เนื้อสัตว์ (หมูสับ หมูชิ้น ไก่ กุ้ง หมึก เนื้อ)</button><button class="btn sm" id="gExtra">+ ไข่ดาว / พิเศษ</button></div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap" id="gBtns">${tpls().map(t=>`<button class="btn sm" data-tp="${t.id}">🔗 + ${esc(t.name)}</button>`).join('')}<button class="btn sm" id="gAdd">+ กลุ่มตัวเลือกใหม่</button>${tpls().length?'':'<button class="btn sm" id="gMeat">+ เนื้อสัตว์ (หมูสับ หมูชิ้น ไก่ กุ้ง หมึก เนื้อ)</button><button class="btn sm" id="gExtra">+ ไข่ดาว / พิเศษ</button>'}</div>
   <div class="acts">${id?'<button class="btn danger" id="fDel" style="margin-right:auto">ลบเมนู</button>':''}<button class="btn" id="fX">ยกเลิก</button><button class="btn pri" id="fS">บันทึก</button></div>`,el=>{
     const rec=el.querySelector('#rec'),bind=()=>{rec.innerHTML=recH();
       rec.querySelectorAll('[data-ri]').forEach(x=>x.onchange=()=>m.recipe[x.dataset.ri].s=x.value);
@@ -765,8 +823,8 @@ function menuModal(id){
     bind();const ra=el.querySelector('#rAdd');if(ra)ra.onclick=()=>{m.recipe.push({s:stocks[0].id,q:1});bind()};
     m.groups=m.groups||[];const grp=el.querySelector('#grp'),find=n=>{const s=stocks.find(x=>x.name.includes(n));return s?s.id:''};
     const sOpt=v=>`<option value="">— ไม่ตัดสต็อก —</option>`+stocks.map(s=>`<option value="${s.id}" ${s.id===v?'selected':''}>${esc(s.name)} (${esc(s.unit)})</option>`).join('');
-    const gDraw=()=>{grp.innerHTML=m.groups.map((g,gi)=>`<div class="card" style="padding:10px 12px;margin-top:8px;background:var(--bg)"><div class="row"><input data-gn="${gi}" value="${esc(g.name)}" placeholder="ชื่อกลุ่ม เช่น เนื้อสัตว์" style="flex:2;min-width:140px">
-      <select data-gt="${gi}" style="flex:2;min-width:160px"><option value="one" ${g.multi?'':'selected'}>เลือก 1 อย่าง (ต้องเลือก)</option><option value="multi" ${g.multi?'selected':''}>เลือกได้หลายอย่าง (ไม่บังคับ)</option></select><button class="btn sm danger" data-gx="${gi}">ลบกลุ่ม</button></div>
+    const gDraw=()=>{grp.innerHTML=m.groups.map((g,gi)=>g.tpl&&S.docs[g.tpl]&&!S.docs[g.tpl]._del?`<div class="card" style="padding:10px 12px;margin-top:8px;background:var(--bg)"><div class="row"><b>🔗 ${esc(g.name)}</b><small class="muted">${g.multi?'เลือกได้หลายอย่าง':'เลือก 1 อย่าง'} · จากชุดตัวเลือก (แก้ที่ชุดแล้วอัปเดตทุกเมนู)</small><span class="sp"></span><button class="btn sm" data-gu="${gi}">แยกมาแก้เฉพาะเมนูนี้</button><button class="btn sm danger" data-gx="${gi}">ถอดออก</button></div><div class="muted" style="margin-top:4px">${g.opts.map(o=>esc(o.n)+(o.p?' +'+fm(o.p):'')).join(' · ')}</div></div>`:`<div class="card" style="padding:10px 12px;margin-top:8px;background:var(--bg)"><div class="row"><input data-gn="${gi}" value="${esc(g.name)}" placeholder="ชื่อกลุ่ม เช่น เนื้อสัตว์" style="flex:2;min-width:140px">
+      <select data-gt="${gi}" style="flex:2;min-width:160px"><option value="one" ${g.multi?'':'selected'}>เลือก 1 อย่าง (ต้องเลือก)</option><option value="multi" ${g.multi?'selected':''}>เลือกได้หลายอย่าง (ไม่บังคับ)</option></select><button class="btn sm" data-gs="${gi}">บันทึกเป็นชุด</button><button class="btn sm danger" data-gx="${gi}">ลบกลุ่ม</button></div>
       ${g.opts.map((o,oi)=>`<div class="row" style="margin-top:6px;gap:6px"><input data-on="${gi}.${oi}" value="${esc(o.n)}" placeholder="ชื่อตัวเลือก" style="flex:2;min-width:110px"><input data-op="${gi}.${oi}" value="${o.p||''}" placeholder="+บาท" inputmode="decimal" style="flex:1;min-width:70px" aria-label="บวกราคา"><select data-os="${gi}.${oi}" style="flex:2;min-width:120px">${sOpt(o.s)}</select><input data-oq="${gi}.${oi}" value="${o.q||''}" placeholder="ใช้" inputmode="decimal" style="flex:1;min-width:60px" aria-label="ปริมาณที่ตัดสต็อก"><button class="btn sm danger" data-ox="${gi}.${oi}" aria-label="ลบตัวเลือก">ลบ</button></div>`).join('')}
       <button class="btn sm" data-oa="${gi}" style="margin-top:6px">+ ตัวเลือก</button></div>`).join('')};
     gDraw();
@@ -781,18 +839,23 @@ function menuModal(id){
       if(d.os){const[a,b]=at(d.os);m.groups[a].opts[b].s=e.target.value;if(e.target.value&&!m.groups[a].opts[b].q){m.groups[a].opts[b].q=.1;gDraw()}}});
     grp.addEventListener('click',e=>{const d=e.target.dataset;
       if(d.gx!=null){m.groups.splice(+d.gx,1);gDraw()}
+      if(d.gu!=null){delete m.groups[+d.gu].tpl;gDraw()}
+      if(d.gs!=null){const g=m.groups[+d.gs],opts=g.opts.filter(o=>(o.n||'').trim());if(!(g.name||'').trim()||!opts.length){toast('ใส่ชื่อกลุ่มและตัวเลือกก่อน');return}
+        const t={id:uid(),kind:'otpl',name:g.name.trim(),multi:!!g.multi,opts:opts.map(o=>({n:o.n.trim(),p:+o.p||0,s:o.s||'',q:o.s?(+o.q||0):0}))};put(t,true);m.groups[+d.gs]=tplGroup(t);gDraw();toast('บันทึกเป็นชุด "'+t.name+'" แล้ว — ใช้กับเมนูอื่นได้ที่ปุ่ม + ด้านล่าง')}
+      if(d.tp){const t=S.docs[d.tp];if(t&&!m.groups.some(g=>g.tpl===t.id)){m.groups.push(tplGroup(t));gDraw()}else toast('เมนูนี้มีชุดนี้แล้ว')}
       if(d.ox){const[a,b]=at(d.ox);m.groups[a].opts.splice(b,1);gDraw()}
       if(d.oa!=null){m.groups[+d.oa].opts.push({n:'',p:0,s:'',q:0});gDraw()}});
     el.querySelector('#gAdd').onclick=()=>{m.groups.push({name:'',multi:false,opts:[{n:'',p:0,s:'',q:0}]});gDraw()};
-    el.querySelector('#gMeat').onclick=()=>{m.groups.push({name:'เนื้อสัตว์',multi:false,opts:[['หมูสับ',0,'หมูสับ'],['หมูชิ้น',0,'หมูชิ้น'],['ไก่',0,'ไก่'],['กุ้ง',20,'กุ้ง'],['หมึก',20,'หมึก'],['เนื้อ',20,'เนื้อ']].map(([n,p,k])=>{const s=find(k);return{n,p,s,q:s?.1:0}})});gDraw()};
-    el.querySelector('#gExtra').onclick=()=>{const egg=find('ไข่');m.groups.push({name:'เพิ่ม',multi:true,opts:[{n:'ไข่ดาว',p:10,s:egg,q:egg?1:0},{n:'ไข่เจียว',p:15,s:egg,q:egg?2:0},{n:'พิเศษ',p:10,s:'',q:0}]});gDraw()};
+    el.querySelector('#gBtns').addEventListener('click',e=>{const t=e.target.dataset.tp&&S.docs[e.target.dataset.tp];if(!t)return;if(m.groups.some(g=>g.tpl===t.id)){toast('เมนูนี้มีชุดนี้แล้ว');return}m.groups.push(tplGroup(t));gDraw()});
+    if(el.querySelector('#gMeat'))el.querySelector('#gMeat').onclick=()=>{m.groups.push({name:'เนื้อสัตว์',multi:false,opts:[['หมูสับ',0,'หมูสับ'],['หมูชิ้น',0,'หมูชิ้น'],['ไก่',0,'ไก่'],['กุ้ง',20,'กุ้ง'],['หมึก',20,'หมึก'],['เนื้อ',20,'เนื้อ']].map(([n,p,k])=>{const s=find(k);return{n,p,s,q:s?.1:0}})});gDraw()};
+    if(el.querySelector('#gExtra'))el.querySelector('#gExtra').onclick=()=>{const egg=find('ไข่');m.groups.push({name:'เพิ่ม',multi:true,opts:[{n:'ไข่ดาว',p:10,s:egg,q:egg?1:0},{n:'ไข่เจียว',p:15,s:egg,q:egg?2:0},{n:'พิเศษ',p:10,s:'',q:0}]});gDraw()};
     el.querySelector('#fX').onclick=close;
     const fd=el.querySelector('#fDel');if(fd)fd.onclick=async()=>{if(await ask('ลบเมนู "'+m0.name+'"?','ลบ'))del(m0)};
     el.querySelector('#fS').onclick=()=>{const n=el.querySelector('#fN').value.trim(),p=parseFloat(el.querySelector('#fP').value);
       if(!n||!(p>=0)){toast('ใส่ชื่อและราคาให้ครบ');return}
       Object.assign(m,{name:n,price:p,cat:el.querySelector('#fC').value.trim(),kitchen:el.querySelector('#fK').checked,active:el.querySelector('#fA').checked,sample:false});
       m.recipe=m.recipe.filter(r=>r.s&&r.q>0);
-      m.groups=(m.groups||[]).map(g=>({name:(g.name||'').trim()||'ตัวเลือก',multi:!!g.multi,opts:g.opts.filter(o=>(o.n||'').trim()).map(o=>({n:o.n.trim(),p:+o.p||0,s:o.s||'',q:o.s?(+o.q||0):0}))})).filter(g=>g.opts.length);
+      m.groups=(m.groups||[]).map(g=>g.tpl&&S.docs[g.tpl]&&!S.docs[g.tpl]._del?tplGroup(S.docs[g.tpl]):({name:(g.name||'').trim()||'ตัวเลือก',multi:!!g.multi,opts:g.opts.filter(o=>(o.n||'').trim()).map(o=>({n:o.n.trim(),p:+o.p||0,s:o.s||'',q:o.s?(+o.q||0):0}))})).filter(g=>g.opts.length);
       close();put(m)};
   });
 }
@@ -1006,6 +1069,7 @@ const A={
   kall(id){const b=S.docs[id],n=Date.now();b.items.forEach(i=>{if(i.status==='sent'){i.status='done';i.doneAt=n}});put(b)},
   beeptest(){ooBeep()},
   menuedit(v){menuModal(v)},
+  tpls(){tplList()},
   stockedit(v){stockModal(v)},
   stockin(v){stockInModal(v)},
   range(v){S.rep.range=v;render()},
