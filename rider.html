@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d1f22">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png">
+<title>ไรเดอร์ · mmPOS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f4f6;--pan:#fff;--ink:#16181c;--mute:#5d646e;--line:#dde1e6;--acc:#e2412b;--ok:#17824a;--blue:#1f6feb;--dark:#1d1f22}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "IBM Plex Sans Thai","Noto Sans Thai",Tahoma,sans-serif}
+header{background:var(--dark);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px}
+header h1{margin:0;font-size:21px;flex:1}header small{color:#c9ced6}
+.wrap{max-width:680px;margin:0 auto;padding:12px}
+h2{font-size:19px;margin:18px 4px 8px}
+.c{background:var(--pan);border-radius:16px;padding:16px;margin-bottom:12px;border:2px solid transparent}
+.c.go{border-color:var(--blue)}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.top b{font-size:20px}.top small{color:var(--mute)}
+.ad{margin:8px 0;padding:10px 12px;background:#fff7e0;border-radius:10px}
+.money{font-size:22px;font-weight:700;margin-top:8px}
+ul{margin:8px 0;padding-left:22px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.b{flex:1;min-height:52px;border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;color:inherit;display:flex;align-items:center;justify-content:center;padding:6px 10px;text-align:center}
+.b.blue{background:var(--blue);border-color:var(--blue);color:#fff}.b.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.tag{display:inline-block;border-radius:99px;padding:0 10px;font-size:14px;font-weight:700;background:#e8f0fe;color:var(--blue)}
+.done{opacity:.7}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+.err{color:var(--acc);font-weight:700}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}#sheet[hidden]{display:none}
+.sh{background:#fff;width:100%;max-width:600px;border-radius:18px 18px 0 0;padding:20px}
+.sum{display:flex;justify-content:space-between;font-weight:700}
+</style>
+</head>
+<body>
+<header><h1 id="hN">ไรเดอร์</h1><small id="hT"></small></header>
+<main class="wrap" id="main"><div class="empty">กำลังโหลด…</div></main>
+<div id="sheet" hidden></div>
+<script>
+const CLOUD={url:'https://cxehifcnerpgdbsopgxs.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4ZWhpZmNuZXJwZ2Ric29wZ3hzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MjgwNjMsImV4cCI6MjExMjMwNDA2M30.QTYQtXaUDL5LX0O4ZwFd042rkVsifS19rJd1AgY8c0c'};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fm=n=>(+n||0).toLocaleString('th-TH',{maximumFractionDigits:2});
+const hm=t=>new Date(+t).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+const K=new URLSearchParams(location.search).get('k')||'';
+async function rpc(fn,body){const r=await fetch(CLOUD.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CLOUD.key,Authorization:'Bearer '+CLOUD.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}if(!r.ok)throw new Error((j&&j.message)||'net');return j}
+let D={orders:[]},seen=null,busy=false,ac;
+function beep(){try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume();const t0=ac.currentTime+.02;[[1046,0],[1568,.2],[1046,.5],[1568,.7]].forEach(([f,t])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,t0+t);g.gain.exponentialRampToValueAtTime(.8,t0+t+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+t+.17);o.connect(g).connect(ac.destination);o.start(t0+t);o.stop(t0+t+.18)})}catch(e){}if(navigator.vibrate)navigator.vibrate([300,150,300])}
+document.addEventListener('pointerdown',()=>{try{ac=ac||new AudioContext();ac.resume()}catch(e){}},{passive:true});
+const today=t=>new Date(+t).toDateString()===new Date().toDateString();
+function mapUrl(o){return o.map||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.addr||''))}
+function card(o){
+  const go=o.status==='delivering',dn=o.status==='done';
+  return `<div class="c ${go?'go':''} ${dn?'done':''}"><div class="top"><b>${esc(o.name)}</b><small>#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)}</small></div>
+  ${go?'<span class="tag">กำลังไปส่ง</span>':''}${dn?`<span class="tag" style="background:#e7f6ee;color:var(--ok)">ส่งแล้ว ${hm(o.rdone)} · ${o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด'}</span>`:''}
+  <div class="ad">${esc(o.addr)||'<i>ไม่ได้ใส่ที่อยู่ — ดูหมุดแผนที่</i>'}${o.note?`<br><b>ฝากบอก:</b> ${esc(o.note)}`:''}</div>
+  <ul>${(o.lines||[]).map(l=>`<li>${l.q} × ${esc(l.name)}</li>`).join('')}</ul>
+  <div class="money">เก็บเงิน ฿${fm(o.total)}</div>
+  ${dn?'':`<div class="row"><a class="b" href="tel:${esc(o.phone)}">📞 โทร ${esc(o.phone)}</a><a class="b" href="${esc(mapUrl(o))}" target="_blank" rel="noopener">🗺️ ${o.map?'เปิดหมุด':'ค้นแผนที่'}</a></div>
+  <div class="row">${go?'':`<button class="b blue" data-go="${esc(o.id)}">รับของแล้ว ออกไปส่ง</button>`}<button class="b ok" data-dn="${esc(o.id)}">ส่งถึงแล้ว</button></div>`}</div>`;
+}
+function render(err){
+  $('#hN').textContent=(D.shop?D.shop+' · ':'')+'ไรเดอร์';
+  if(err){$('#main').innerHTML=`<div class="c"><p class="err">${esc(err)}</p><button class="b" onclick="load()">ลองใหม่</button></div>`;return}
+  const act=D.orders.filter(o=>o.status!=='done'),dn=D.orders.filter(o=>o.status==='done'&&today(o.rdone)).sort((a,b)=>b.rdone-a.rdone);
+  const cash=dn.filter(o=>o.rpay!=='transfer').reduce((a,o)=>a+(+o.total||0),0),tr=dn.filter(o=>o.rpay==='transfer').reduce((a,o)=>a+(+o.total||0),0);
+  $('#main').innerHTML=`<h2>ต้องส่ง (${act.length})</h2>${act.map(card).join('')||'<div class="empty">ยังไม่มีออเดอร์ให้ส่ง — มีเข้ามาจะมีเสียงเตือน (เปิดหน้านี้ค้างไว้)</div>'}
+  <h2>วันนี้ส่งแล้ว ${dn.length} เที่ยว</h2>${dn.length?`<div class="c"><div class="sum"><span>เงินสดที่ต้องส่งร้าน</span><span>฿${fm(cash)}</span></div><div class="sum" style="color:var(--mute);font-weight:500"><span>ลูกค้าโอน</span><span>฿${fm(tr)}</span></div></div>`:''}${dn.map(card).join('')}`;
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>act1(b.dataset.go,'delivering',''));
+  document.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>payAsk(b.dataset.dn));
+}
+function payAsk(id){const o=D.orders.find(x=>x.id===id),s=$('#sheet');
+  s.innerHTML=`<div class="sh"><h2 style="margin:0 0 6px">ส่งถึง ${esc(o.name)} แล้ว</h2><div class="money" style="margin-bottom:12px">฿${fm(o.total)}</div><div class="row"><button class="b ok" data-p="cash">เก็บเงินสดแล้ว</button><button class="b blue" data-p="transfer">ลูกค้าโอนแล้ว</button></div><div class="row"><button class="b" data-x>ยกเลิก</button></div></div>`;
+  s.hidden=false;s.onclick=e=>{if(e.target===s||e.target.dataset.x!==undefined){s.hidden=true}};
+  s.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{s.hidden=true;act1(id,'done',b.dataset.p)});
+}
+async function act1(id,st,pay){if(busy)return;busy=true;try{await rpc('rider_set',{k:K,oid:id,st,pay})}catch(e){alert(e.message==='state'?'ออเดอร์นี้ถูกอัปเดตไปแล้ว':'บันทึกไม่ได้ ลองใหม่')}busy=false;load()}
+async function load(){
+  if(!K){render('ลิงก์ไม่ครบ — ขอลิงก์ไรเดอร์จากร้าน');return}
+  try{D=await rpc('rider_orders',{k:K})}catch(e){render(e.message==='key'?'ลิงก์นี้ใช้ไม่ได้แล้ว — ขอลิงก์ใหม่จากร้าน':'เชื่อมต่อไม่ได้ กำลังลองใหม่…');return}
+  const ids=D.orders.filter(o=>o.status!=='done').map(o=>o.id);
+  if(seen&&ids.some(i=>!seen.has(i)))beep();seen=new Set(ids);
+  $('#hT').textContent='อัปเดต '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+  if($('#sheet').hidden)render();
+}
+load();setInterval(load,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+</script>
+</body>
+</html>

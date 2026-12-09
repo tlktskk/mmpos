@@ -411,7 +411,7 @@ function vOnline(){
   const card=o=>{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);return `<div class="oo ${o.status==='new'?'new':''}"><h3><span>${o.type==='table'?'โต๊ะ '+esc(o.table):esc(OTYPE[o.type])+' · '+esc(o.name)}</span><small class="muted" style="font-size:14px">#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)} · ${mins(o.at)}</small></h3>
   ${o.type!=='table'?`<div class="cbox">${esc(o.phone)} <a href="tel:${esc(o.phone)}">โทร</a>${o.time?`<br>มารับ: ${esc(o.time)}`:''}${o.addr?`<br>ส่ง: ${esc(o.addr)}`:''}${o.map?` <a href="${esc(o.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}</div>`:''}
   <ul>${L.map(l=>`<li${l.miss?' style="color:var(--acc)"':''}><b>${l.q} ×</b> ${esc(l.name)}${l.n?` <i class="muted">(${esc(l.n)})</i>`:''}</li>`).join('')}</ul>
-  ${o.note?`<div><b>ฝากบอก:</b> ${esc(o.note)}</div>`:''}<div><b>รวม ฿${fm(tot)}</b> ${o.why?`<span style="color:var(--acc)">· ${esc(o.why)}</span>`:''}</div>
+  ${o.note?`<div><b>ฝากบอก:</b> ${esc(o.note)}</div>`:''}${o.type==='deliv'&&(o.rout||o.rdone)?`<div style="color:var(--ok);font-weight:700">🛵 ${o.rdone?'ไรเดอร์ส่งแล้ว '+hm(o.rdone)+' · '+(o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด'):'ไรเดอร์ออกไปส่งแล้ว '+hm(o.rout)}</div>`:''}<div><b>รวม ฿${fm(tot)}</b> ${o.why?`<span style="color:var(--acc)">· ${esc(o.why)}</span>`:''}</div>
   <div class="acts">${o.status==='new'?`<button class="btn ok" data-act="ooacc" data-v="${o.id}">รับออเดอร์ + ส่งครัว</button><button class="btn danger" data-act="oorej" data-v="${o.id}">ปฏิเสธ</button>`:''}
   ${o.status==='accepted'&&o.type==='pick'?`<button class="btn pri" data-act="oost" data-v="${o.id}|ready">แจ้งลูกค้า: พร้อมให้มารับ</button>`:''}
   ${o.status==='accepted'&&o.type==='deliv'?`<button class="btn pri" data-act="oost" data-v="${o.id}|delivering">แจ้งลูกค้า: กำลังไปส่ง</button>`:''}
@@ -431,7 +431,7 @@ function ooAccept(o){
   let miss=0;o.items.forEach(it=>{const m=S.docs[it.m];if(!m||m._del){miss++;return}addItem(m,ooOpts(m,it.o),it.q,it.n||'',b)});
   if(!b.items.length){toast('รับไม่ได้ — เมนูในออเดอร์ถูกลบไปแล้ว');return}
   put(b,true);sendKitchen(b,true);
-  Object.assign(o,{status:'accepted',bill:b.id,acAt:Date.now()});put(o);
+  const L=ooLines(o).filter(l=>!l.miss);Object.assign(o,{status:'accepted',bill:b.id,acAt:Date.now(),lines:L.map(l=>({q:l.q,name:l.name+(l.n?' ('+l.n+')':''),price:l.price})),total:L.reduce((a,l)=>a+l.price*l.q,0)});put(o);
   toast('รับออเดอร์แล้ว · ส่งครัว '+tLabel(b.table)+(miss?' (ข้าม '+miss+' เมนูที่ถูกลบ)':''));
 }
 function ooReject(o){
@@ -451,6 +451,7 @@ function qrSheet(){
   <p class="np" style="padding:8mm 8mm 0"><button onclick="print()" style="font-size:18px;padding:8px 18px">พิมพ์</button> ตัดตามเส้นประ แล้ววางที่โต๊ะ</p><div class="g">${cards.map(x=>`<div class="c"><i>${esc(c.name)}</i><b>${esc(x.t)}</b><img src="${qrData(x.u)}" alt=""><small>${esc(x.s)}</small></div>`).join('')}</div>`);
   w.document.close();
 }
+const RIDER_URL=()=>new URL('rider.html?k='+encodeURIComponent(cfg().rkey||''),location.href.split('#')[0].split('?')[0]).href;
 const OSQL=`-- mmPOS: สั่งออนไลน์ (รันครั้งเดียวใน Supabase > SQL Editor)
 -- ลูกค้าไม่ต้องล็อกอิน: อ่านได้แค่เมนู/ชื่อร้าน, ส่งออเดอร์ได้, ดูสถานะออเดอร์ตัวเองได้ — แตะข้อมูลอื่นไม่ได้
 
@@ -529,6 +530,46 @@ revoke all on function public.order_status(text) from public;
 grant execute on function public.online_menu() to anon, authenticated;
 grant execute on function public.place_order(jsonb) to anon, authenticated;
 grant execute on function public.order_status(text) to anon, authenticated;
+
+-- mmPOS: หน้าไรเดอร์ (ลิงก์ลับ rider.html?k=...) — เห็นเฉพาะออเดอร์ส่งที่ร้านกดรับแล้ว
+create or replace function public.rider_orders(k text) returns jsonb
+language plpgsql security definer set search_path = public stable as $$
+declare c jsonb; now_ms bigint := (extract(epoch from clock_timestamp())*1000)::bigint;
+begin
+  select data into c from pos_docs where id = 'cfg_main';
+  if c is null or length(coalesce(c->>'rkey','')) < 16 or k is distinct from c->>'rkey' then raise exception 'key'; end if;
+  return jsonb_build_object('shop', c->>'name', 'orders', coalesce((select jsonb_agg(jsonb_build_object(
+      'id', data->>'id', 'status', data->>'status', 'name', data->>'name', 'phone', data->>'phone',
+      'addr', data->>'addr', 'map', data->>'map', 'note', data->>'note', 'at', data->'at',
+      'lines', coalesce(data->'lines','[]'::jsonb), 'total', data->'total', 'rdone', data->'rdone', 'rpay', data->>'rpay')
+      order by (data->>'at')::bigint)
+    from pos_docs where kind = 'oorder' and data->>'type' = 'deliv'
+      and (data->>'status' in ('accepted','delivering')
+        or (data->>'status' = 'done' and coalesce((data->>'rdone')::bigint,0) > now_ms - 86400000))), '[]'::jsonb));
+end $$;
+
+create or replace function public.rider_set(k text, oid text, st text, pay text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare c jsonb; o jsonb; now_ms bigint := (extract(epoch from clock_timestamp())*1000)::bigint; ch jsonb;
+begin
+  select data into c from pos_docs where id = 'cfg_main';
+  if c is null or length(coalesce(c->>'rkey','')) < 16 or k is distinct from c->>'rkey' then raise exception 'key'; end if;
+  select data into o from pos_docs where id = oid and kind = 'oorder' and data->>'type' = 'deliv' for update;
+  if o is null then raise exception 'order'; end if;
+  if st = 'delivering' and o->>'status' in ('accepted','delivering') then
+    ch := jsonb_build_object('status', 'delivering', 'rout', now_ms);
+  elsif st = 'done' and o->>'status' in ('accepted','delivering') then
+    ch := jsonb_build_object('status', 'done', 'rdone', now_ms, 'rpay', case when pay = 'transfer' then 'transfer' else 'cash' end);
+  else raise exception 'state'; end if;
+  ch := ch || jsonb_build_object('_u', greatest(now_ms, coalesce((o->>'_u')::bigint,0) + 1));
+  update pos_docs set data = data || ch, updated_at = (ch->>'_u')::bigint where id = oid;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.rider_orders(text) from public;
+revoke all on function public.rider_set(text, text, text, text) from public;
+grant execute on function public.rider_orders(text) to anon, authenticated;
+grant execute on function public.rider_set(text, text, text, text) to anon, authenticated;
 `;
 
 /* ---------- หน้าบิล ---------- */
@@ -851,6 +892,9 @@ function vSettings(){setTimeout(hlpStatus,0);
   <p style="word-break:break-all"><a href="${esc(ORDER_URL())}" target="_blank" rel="noopener">${esc(ORDER_URL())}</a></p>
   <div class="acts"><button class="btn" data-act="oocopy">คัดลอกลิงก์</button><button class="btn" data-act="ooqr">พิมพ์ QR ทุกโต๊ะ</button><button class="btn pri" data-act="oosave">บันทึก</button></div>
   <details style="margin-top:10px"><summary class="muted">ติดตั้งครั้งแรก (ทำครั้งเดียว)</summary><p class="muted">Supabase → SQL Editor → วางโค้ดนี้ → Run</p><button class="btn" data-act="oosql">คัดลอก SQL สั่งออนไลน์</button></details></div>
+  <div class="card"><h2>ลิงก์ไรเดอร์</h2>
+  <p class="muted" style="margin-top:0">ส่งลิงก์นี้ให้ไรเดอร์เปิดในมือถือ จะเห็นเฉพาะออเดอร์ส่งที่ร้านกดรับแล้ว (ชื่อ เบอร์ ที่อยู่ หมุด รายการ ยอดเก็บเงิน) กด "ออกไปส่ง" และ "ส่งถึงแล้ว" ได้ ลูกค้าเห็นสถานะตาม และนับเที่ยวที่ส่งวันนี้ให้ ไม่ต้องมีรหัสผ่าน — อย่าแชร์ลิงก์ให้คนอื่น ถ้าหลุดกด "เปลี่ยนลิงก์"</p>
+  ${c.rkey?`<p style="word-break:break-all"><a href="${esc(RIDER_URL())}" target="_blank" rel="noopener">${esc(RIDER_URL())}</a></p><div class="acts"><button class="btn pri" data-act="rcopy">คัดลอกลิงก์ไรเดอร์</button><button class="btn danger" data-act="rnew">เปลี่ยนลิงก์ (ลิงก์เก่าใช้ไม่ได้)</button></div>`:'<div class="acts"><button class="btn pri" data-act="rnew">สร้างลิงก์ไรเดอร์</button></div>'}</div>
   <div class="card"><h2>เครื่องพิมพ์หลัก</h2>
   <p class="muted" style="margin-top:0">${c.station?(isStation()?'<b style="color:var(--ok,#1a7f37)">เครื่องนี้คือเครื่องพิมพ์หลัก</b> — ออเดอร์จากมือถือ/แท็บเล็ตทุกเครื่อง จะพิมพ์ใบครัวและใบเสร็จออกที่เครื่องนี้ (เปิด mmPOS ค้างไว้)':'ตอนนี้พิมพ์ที่ <b>'+esc(c.stationName||'เครื่องอื่น')+'</b> — เครื่องนี้ไม่ต้องต่อเครื่องพิมพ์ กดส่งครัว/ปิดบิลแล้วเครื่องนั้นพิมพ์ให้'):'ยังไม่ได้ตั้ง — ทุกเครื่องสั่งพิมพ์เอง ถ้าใช้มือถือรับออเดอร์ ให้ตั้งคอมที่ต่อเครื่องพิมพ์เป็นเครื่องพิมพ์หลัก'}</p>
   <div class="acts">${isStation()?'<button class="btn danger" data-act="stoff">ยกเลิกเครื่องพิมพ์หลัก</button>':`<button class="btn pri" data-act="stset">ตั้งเครื่องนี้เป็นเครื่องพิมพ์หลัก</button>${c.station?'<button class="btn" data-act="stoff">ยกเลิก (ทุกเครื่องพิมพ์เอง)</button>':''}`}</div></div>
@@ -909,6 +953,9 @@ const A={
   oost(v){const[id,st]=v.split('|'),o=S.docs[id];if(o){o.status=st;put(o)}},
   ootoggle(){const on=!cfg().online;put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{online:on}));toast(on?'เปิดรับออเดอร์ออนไลน์แล้ว':'ปิดรับออเดอร์ออนไลน์แล้ว')},
   ooqr(){qrSheet()},
+  async rnew(){if(cfg().rkey&&!await ask('เปลี่ยนลิงก์ไรเดอร์? ลิงก์เดิมจะใช้ไม่ได้ทันที ต้องส่งลิงก์ใหม่ให้ไรเดอร์','เปลี่ยนลิงก์'))return;const a=new Uint8Array(18);crypto.getRandomValues(a);const k=btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+    put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{rkey:k}));toast('สร้างลิงก์ไรเดอร์แล้ว')},
+  rcopy(){navigator.clipboard.writeText(RIDER_URL()).then(()=>toast('คัดลอกลิงก์ไรเดอร์แล้ว'),()=>toast('คัดลอกไม่ได้'))},
   oocopy(){navigator.clipboard.writeText(ORDER_URL()).then(()=>toast('คัดลอกลิงก์แล้ว'),()=>toast('คัดลอกไม่ได้'))},
   oosql(){navigator.clipboard.writeText(OSQL).then(()=>toast('คัดลอก SQL แล้ว'),()=>toast('คัดลอกไม่ได้'))},
   oosave(){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{online:$('#oOn').checked,opick:$('#oPk').checked,odeliv:$('#oDl').checked,onote:$('#oNt').value.trim().slice(0,200),ocats:[...document.querySelectorAll('#oCats input:checked')].map(x=>x.value)}));toast('บันทึกแล้ว')},
