@@ -391,30 +391,31 @@ function newBill(table){const b={id:uid(),kind:'bill',table,items:[],status:'ope
 function leaveBill(){const b=S.docs[S.bill];if((S.view==='bill'||S.view==='sell')&&b&&b.status==='open'&&!b.items.length){if(b._u)del(b);else delete S.docs[b.id]}}
 
 /* ---------- ออเดอร์ออนไลน์ (ลูกค้าสั่งผ่าน order.html) ---------- */
-const tLabel=t=>!t?'ยังไม่เลือกโต๊ะ':/^(กลับบ้าน|รับเอง ·|ส่ง ·)/.test(t)?t:'โต๊ะ '+t;
+const tLabel=t=>!t?'ยังไม่เลือกโต๊ะ':/^(กลับบ้าน|รับเอง ·|ส่ง ·|จอง ·)/.test(t)?t:'โต๊ะ '+t;
 const ooNew=()=>list('oorder').filter(o=>o.status==='new');
 const ORDER_URL=()=>'https://mummao.github.io/';
 function custSlip(b,k){const c=b.cust;if(!c)return '';const L=[];
-  if(c.name||c.phone)L.push(esc([c.name,c.phone].filter(Boolean).join(' · ')));if(c.time)L.push('มารับ: '+esc(c.time));
+  if(c.name||c.phone)L.push(esc([c.name,c.phone].filter(Boolean).join(' · ')));if(c.time)L.push((c.type==='dine'?'มาถึง: ':'มารับ: ')+esc(c.time)+(c.pax?' · '+c.pax+' คน':''));
   if(c.addr&&!k)L.push('ส่ง: '+esc(c.addr));if(c.map&&!k)L.push('มีหมุดแผนที่ในระบบ');if(c.note)L.push('หมายเหตุ: '+esc(c.note));
   return L.length?`<div class="hr"></div>${L.map(x=>`<div${k?' class="k"':''}>${x}</div>`).join('')}`:''}
-function custBox(b){const c=b.cust;if(!c)return '';return `<div class="cbox">${esc([c.name,c.phone].filter(Boolean).join(' · '))}${c.phone?` <a href="tel:${esc(c.phone)}">โทร</a>`:''}${c.time?`<br>มารับ: ${esc(c.time)}`:''}${c.addr?`<br>ส่ง: ${esc(c.addr)}`:''}${c.map?` <a href="${esc(c.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}${c.note?`<br>หมายเหตุ: ${esc(c.note)}`:''}</div>`}
+function custBox(b){const c=b.cust;if(!c)return '';return `<div class="cbox">${esc([c.name,c.phone].filter(Boolean).join(' · '))}${c.phone?` <a href="tel:${esc(c.phone)}">โทร</a>`:''}${c.time?`<br>${c.type==='dine'?'มาถึง':'มารับ'}: ${esc(c.time)}${c.pax?' · '+c.pax+' คน':''}`:''}${c.addr?`<br>ส่ง: ${esc(c.addr)}`:''}${c.map?` <a href="${esc(c.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}${c.note?`<br>หมายเหตุ: ${esc(c.note)}`:''}</div>`}
 function ooOpts(m,sel){const o=[],at={};(sel||[]).forEach(([g,i])=>{const G=(m.groups||[])[g],O=G&&G.opts&&G.opts[i];if(!O)return;const key=g+'.'+i;if(at[key]!=null){if(G.multi)o[at[key]].k=Math.min(20,o[at[key]].k+1);return}at[key]=o.length;o.push({n:O.n,p:+O.p||0,s:O.s||'',q:+O.q||0,multi:!!G.multi,k:1})});return o}
 function ooLines(o){return o.items.map(it=>{const m=S.docs[it.m];if(!m||m._del)return {miss:true,q:it.q,name:'(เมนูถูกลบ)',price:0,n:it.n};const op=ooOpts(m,it.o);
   return {q:it.q,n:it.n,price:optPrice(m,op),name:optName(m,op)}})}
 let lastO=-1;
 function ooAlert(){const n=ooNew().length;if(lastO>=0&&n>lastO){ooBeep();toast('มีออเดอร์ออนไลน์ใหม่!')}lastO=n}
-const OTYPE={table:'สั่งที่โต๊ะ',pick:'มารับเอง',deliv:'ให้ไปส่ง'};
+const OTYPE={table:'สั่งที่โต๊ะ',pick:'มารับเอง',deliv:'ให้ไปส่ง',dine:'จองทานที่ร้าน'};
 function vOnline(){
   const c=cfg(),day=Date.now()-86400000,all=list('oorder'),nw=all.filter(o=>o.status==='new').sort((a,b)=>a.at-b.at);
   const act=all.filter(o=>['accepted','ready','delivering'].includes(o.status)).sort((a,b)=>a.at-b.at);
   const old=all.filter(o=>['done','rejected'].includes(o.status)&&o.at>day).sort((a,b)=>b.at-a.at).slice(0,20);
   const card=o=>{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);return `<div class="oo ${o.status==='new'?'new':''}"><h3><span>${o.type==='table'?'โต๊ะ '+esc(o.table):esc(OTYPE[o.type])+' · '+esc(o.name)}</span><small class="muted" style="font-size:14px">#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)} · ${mins(o.at)}</small></h3>
-  ${o.type!=='table'?`<div class="cbox">${esc(o.phone)} <a href="tel:${esc(o.phone)}">โทร</a>${o.time?`<br>มารับ: ${esc(o.time)}`:''}${o.addr?`<br>ส่ง: ${esc(o.addr)}`:''}${o.map?` <a href="${esc(o.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}</div>`:''}
+  ${o.type!=='table'?`<div class="cbox">${esc(o.phone)} <a href="tel:${esc(o.phone)}">โทร</a>${o.time?`<br>${o.type==='dine'?'<b>มาถึง: '+esc(o.time)+'</b>'+(o.pax?' · '+o.pax+' คน':''):'มารับ: '+esc(o.time)}`:''}${o.addr?`<br>ส่ง: ${esc(o.addr)}`:''}${o.map?` <a href="${esc(o.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}</div>`:''}
   <ul>${L.map(l=>`<li${l.miss?' style="color:var(--acc)"':''}><b>${l.q} ×</b> ${esc(l.name)}${l.n?` <i class="muted">(${esc(l.n)})</i>`:''}</li>`).join('')}</ul>
   ${o.note?`<div><b>ฝากบอก:</b> ${esc(o.note)}</div>`:''}${o.type==='deliv'&&(o.rout||o.rdone)?`<div style="color:var(--ok);font-weight:700">🛵 ${o.rdone?'ไรเดอร์ส่งแล้ว '+hm(o.rdone)+' · '+(o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด')+(o.billNo?' · ปิดบิล '+o.billNo:''):'ไรเดอร์ออกไปส่งแล้ว '+hm(o.rout)}</div>`:''}<div><b>รวม ฿${fm(tot)}</b> ${o.why?`<span style="color:var(--acc)">· ${esc(o.why)}</span>`:''}</div>
-  <div class="acts">${o.status==='new'?`<button class="btn ok" data-act="ooacc" data-v="${o.id}">รับออเดอร์ + ส่งครัว</button><button class="btn danger" data-act="oorej" data-v="${o.id}">ปฏิเสธ</button>`:''}
+  <div class="acts">${o.status==='new'?`<button class="btn ok" data-act="ooacc" data-v="${o.id}">${o.type==='dine'?'รับจอง (ยังไม่ส่งครัว)':'รับออเดอร์ + ส่งครัว'}</button><button class="btn danger" data-act="oorej" data-v="${o.id}">ปฏิเสธ</button>`:''}
   ${o.status==='accepted'&&o.type==='pick'?`<button class="btn pri" data-act="oost" data-v="${o.id}|ready">แจ้งลูกค้า: พร้อมให้มารับ</button>`:''}
+  ${o.status==='accepted'&&o.type==='dine'&&o.bill&&S.docs[o.bill]&&S.docs[o.bill].items.some(i=>i.status==='new')?`<button class="btn pri" data-act="oocook" data-v="${o.id}">ลูกค้าใกล้มาถึง — ส่งครัว</button>`:''}
   ${o.status==='accepted'&&o.type==='deliv'?`<button class="btn pri" data-act="oost" data-v="${o.id}|delivering">แจ้งลูกค้า: กำลังไปส่ง</button>`:''}
   ${o.bill&&S.docs[o.bill]&&S.docs[o.bill].status==='open'?`<button class="btn" data-act="bill" data-v="${o.bill}">เปิดบิล / เก็บเงิน</button>`:''}
   ${['accepted','ready','delivering'].includes(o.status)?`<button class="btn" data-act="oost" data-v="${o.id}|done">เสร็จแล้ว</button>`:''}</div></div>`};
@@ -426,14 +427,14 @@ function vOnline(){
 }
 function ooAccept(o){
   let b=o.type==='table'?openBills().find(x=>x.table===o.table):null;
-  if(!b)b={id:uid(),kind:'bill',table:o.type==='table'?o.table:(o.type==='pick'?'รับเอง · ':'ส่ง · ')+o.name,items:[],status:'open',openedAt:Date.now()};
+  if(!b)b={id:uid(),kind:'bill',table:o.type==='table'?o.table:({pick:'รับเอง · ',deliv:'ส่ง · ',dine:'จอง · '}[o.type]||'')+o.name,items:[],status:'open',openedAt:Date.now()};
   b.src='online';
-  if(o.type!=='table'||o.note)b.cust=Object.assign({},b.cust||{},o.type!=='table'?{type:o.type,name:o.name,phone:o.phone,addr:o.addr,map:o.map,time:o.time}:{},o.note?{note:o.note}:{});
+  if(o.type!=='table'||o.note)b.cust=Object.assign({},b.cust||{},o.type!=='table'?{type:o.type,name:o.name,phone:o.phone,addr:o.addr,map:o.map,time:o.time,pax:o.pax||0}:{},o.note?{note:o.note}:{});
   let miss=0;o.items.forEach(it=>{const m=S.docs[it.m];if(!m||m._del){miss++;return}addItem(m,ooOpts(m,it.o),it.q,it.n||'',b)});
   if(!b.items.length){toast('รับไม่ได้ — เมนูในออเดอร์ถูกลบไปแล้ว');return}
-  put(b,true);sendKitchen(b,true);
+  put(b,true);if(o.type!=='dine')sendKitchen(b,true);
   const L=ooLines(o).filter(l=>!l.miss);Object.assign(o,{status:'accepted',bill:b.id,acAt:Date.now(),lines:L.map(l=>({q:l.q,name:l.name+(l.n?' ('+l.n+')':''),price:l.price})),total:L.reduce((a,l)=>a+l.price*l.q,0)});put(o);
-  toast('รับออเดอร์แล้ว · ส่งครัว '+tLabel(b.table)+(miss?' (ข้าม '+miss+' เมนูที่ถูกลบ)':''));
+  toast((o.type==='dine'?'รับจองแล้ว · ยังไม่ส่งครัว — กด "ส่งครัว" เมื่อลูกค้าใกล้มาถึง · ':'รับออเดอร์แล้ว · ส่งครัว ')+tLabel(b.table)+(miss?' (ข้าม '+miss+' เมนูที่ถูกลบ)':''));
 }
 function ooReject(o){
   modal(`<h2>ปฏิเสธออเดอร์ ${o.type==='table'?'โต๊ะ '+esc(o.table):esc(o.name)}</h2><label for="rW">เหตุผล (ลูกค้าจะเห็น)</label><input id="rW" autofocus>
@@ -464,6 +465,7 @@ language sql security definer set search_path = public stable as $$
         'online', coalesce((data->>'online')::boolean, false),
         'pick', coalesce((data->>'opick')::boolean, true),
         'deliv', coalesce((data->>'odeliv')::boolean, true),
+        'dine', coalesce((data->>'odine')::boolean, true),
         'note', coalesce(data->>'onote', ''))
       from pos_docs where id = 'cfg_main'),
     'menu', coalesce((select jsonb_agg(jsonb_build_object(
@@ -490,9 +492,10 @@ begin
   if c is null or coalesce((c->>'online')::boolean,false) = false then raise exception 'closed'; end if;
   if typ = 'table' then
     if not coalesce(c->'tables','[]'::jsonb) ? coalesce(o->>'table','') then raise exception 'table'; end if;
-  elsif typ = 'pick' or typ = 'deliv' then
+  elsif typ in ('pick', 'deliv', 'dine') then
     if not coalesce((c->>('o'||typ))::boolean, true) then raise exception 'closed'; end if;
     if length(trim(coalesce(o->>'name',''))) < 1 or length(regexp_replace(coalesce(o->>'phone',''),'\\D','','g')) < 9 then raise exception 'contact'; end if;
+    if typ = 'dine' and length(trim(coalesce(o->>'time',''))) < 1 then raise exception 'time'; end if;
     if typ = 'deliv' and length(trim(coalesce(o->>'addr',''))) < 5 and coalesce(o->>'map','') = '' then raise exception 'addr'; end if;
   else raise exception 'type'; end if;
   if jsonb_typeof(o->'items') <> 'array' or jsonb_array_length(o->'items') not between 1 and 40 then raise exception 'items'; end if;
@@ -514,7 +517,7 @@ begin
     'table', case when typ = 'table' then o->>'table' else '' end,
     'name', left(trim(coalesce(o->>'name','')), 60), 'phone', left(coalesce(o->>'phone',''), 20),
     'addr', left(coalesce(o->>'addr',''), 300), 'map', left(coalesce(o->>'map',''), 200),
-    'time', left(coalesce(o->>'time',''), 40), 'note', left(coalesce(o->>'note',''), 200),
+    'time', left(coalesce(o->>'time',''), 40), 'pax', least(greatest(coalesce((o->>'pax')::int, 0), 0), 50), 'note', left(coalesce(o->>'note',''), 200),
     'items', items, 'status', 'new', 'at', now_ms, '_u', now_ms), now_ms);
   return jsonb_build_object('id', oid);
 end $$;
@@ -735,7 +738,7 @@ function vKitchen(){
   const bs=list('bill').filter(b=>b.status!=='void'&&(b.status==='open'||b.paidAt>day)&&b.items.some(i=>i.status==='sent'))
     .map(b=>({b,t:Math.min(...b.items.filter(i=>i.status==='sent').map(i=>i.sentAt||b.openedAt))})).sort((a,c)=>a.t-c.t);
   return `<section class="band"><div class="row"><h1>จอครัว</h1><span class="muted">${kCount()} รายการรอทำ · แตะรายการเมื่อเสร็จ</span><span class="sp"></span><button class="btn" data-act="beeptest">ทดสอบเสียงเตือน</button></div>
-  ${bs.length?`<div class="kgrid">${bs.map(({b,t})=>`<div class="tk ${Date.now()-t>900000?'late':''}"><h3><span>${esc(tLabel(b.table))}</span><small class="muted" style="font-size:15px">${mins(t)}</small></h3>${b.cust&&(b.cust.time||b.cust.note)?`<div style="padding:0 14px;color:var(--acc);font-weight:500">${esc([b.cust.time&&'รับ '+b.cust.time,b.cust.note].filter(Boolean).join(' · '))}</div>`:''}<ul>
+  ${bs.length?`<div class="kgrid">${bs.map(({b,t})=>`<div class="tk ${Date.now()-t>900000?'late':''}"><h3><span>${esc(tLabel(b.table))}</span><small class="muted" style="font-size:15px">${mins(t)}</small></h3>${b.cust&&(b.cust.time||b.cust.note)?`<div style="padding:0 14px;color:var(--acc);font-weight:500">${esc([b.cust.time&&(b.cust.type==='dine'?'มาถึง '+b.cust.time+(b.cust.pax?' · '+b.cust.pax+' คน':''):'รับ '+b.cust.time),b.cust.note].filter(Boolean).join(' · '))}</div>`:''}<ul>
   ${b.items.map((i,x)=>i.status==='sent'||(i.status==='done'&&i.kitchen&&i.doneAt>Date.now()-120000)?`<li class="${i.status==='done'?'dn':''}" data-act="kdone" data-v="${b.id}|${x}"><b>${i.qty}</b><div>${esc(i.name)}${i.note?`<small>${esc(i.note)}</small>`:''}</div></li>`:'').join('')}</ul>
   <div style="padding:0 12px 12px;display:grid;grid-template-columns:auto 1fr;gap:8px"><button class="btn" data-act="kprintb" data-v="${b.id}">พิมพ์</button><button class="btn ok" data-act="kall" data-v="${b.id}">เสร็จทั้งโต๊ะ</button></div></div>`).join('')}</div>`:'<div class="empty"><h2>ไม่มีออเดอร์ค้าง</h2>รายการที่กด "ส่งครัว" จะขึ้นที่นี่ทันที</div>'}</section>`;
 }
@@ -990,6 +993,7 @@ function vSettings(){setTimeout(hlpStatus,0);
   <p class="muted" style="margin-top:0">ลูกค้าสแกน QR ที่โต๊ะ หรือเปิดลิงก์เพื่อสั่งมารับเอง/ให้ไปส่ง ออเดอร์จะเด้งที่แท็บ "ออนไลน์" ทุกเครื่องพร้อมเสียงเตือน กดรับแล้วจึงเข้าครัว</p>
   <label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="oOn" style="width:22px;min-height:22px" ${c.online?'checked':''}> เปิดรับออเดอร์ออนไลน์</label>
   <label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="oPk" style="width:22px;min-height:22px" ${c.opick!==false?'checked':''}> ให้สั่งแล้วมารับเองได้</label>
+  <label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="oDn" style="width:22px;min-height:22px" ${c.odine!==false?'checked':''}> ให้สั่งล่วงหน้า ทานที่ร้านได้</label>
   <label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="oDl" style="width:22px;min-height:22px" ${c.odeliv!==false?'checked':''}> ให้สั่งให้ร้านไปส่งได้</label>
   <label>หมวดที่ขายออนไลน์ (ไม่ติ๊กเลย = ทุกหมวด)</label><div class="chips" id="oCats">${[...new Set(list('menu').map(m=>m.cat||'อื่นๆ'))].sort((a,b)=>a.localeCompare(b,'th')).map(x=>`<label style="display:flex;gap:6px;align-items:center;color:var(--ink);margin:0 10px 4px 0"><input type="checkbox" value="${esc(x)}" style="width:20px;min-height:20px" ${(c.ocats||[]).includes(x)?'checked':''}> ${esc(x)}</label>`).join('')}</div>
   <label for="oNt">ข้อความถึงลูกค้า (เช่น ค่าส่ง เขตที่ส่ง เวลาเปิด)</label><input id="oNt" maxlength="200" value="${esc(c.onote||'')}" placeholder="เช่น ส่งฟรีในเขตเทศบาล นอกเขตค่าส่ง 20 บาท">
@@ -1052,6 +1056,7 @@ const A={
   async dec(x){const b=S.docs[S.bill],i=b.items[+x];if(i.status!=='new'&&!await ask('ลด "'+i.name+'" ที่ส่งครัวแล้ว 1 ที่?','ลดรายการ'))return;i.qty--;if(i.qty<=0)b.items.splice(+x,1);put(b)},
   note(x){noteModal(+x)},
   quick(){newBill('')},
+  oocook(id){const o=S.docs[id],b=o&&S.docs[o.bill];if(b&&b.status==='open'){sendKitchen(b);render()}},
   ooacc(id){const o=S.docs[id];if(o&&o.status==='new')ooAccept(o)},
   oorej(id){const o=S.docs[id];if(o&&o.status==='new')ooReject(o)},
   oost(v){const[id,st]=v.split('|'),o=S.docs[id];if(o){o.status=st;put(o)}},
@@ -1062,7 +1067,7 @@ const A={
   rcopy(){navigator.clipboard.writeText(RIDER_URL()).then(()=>toast('คัดลอกลิงก์ไรเดอร์แล้ว'),()=>toast('คัดลอกไม่ได้'))},
   oocopy(){navigator.clipboard.writeText(ORDER_URL()).then(()=>toast('คัดลอกลิงก์แล้ว'),()=>toast('คัดลอกไม่ได้'))},
   oosql(){navigator.clipboard.writeText(OSQL).then(()=>toast('คัดลอก SQL แล้ว'),()=>toast('คัดลอกไม่ได้'))},
-  oosave(){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{online:$('#oOn').checked,opick:$('#oPk').checked,odeliv:$('#oDl').checked,onote:$('#oNt').value.trim().slice(0,200),ocats:[...document.querySelectorAll('#oCats input:checked')].map(x=>x.value)}));toast('บันทึกแล้ว')},
+  oosave(){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{online:$('#oOn').checked,opick:$('#oPk').checked,odeliv:$('#oDl').checked,odine:$('#oDn').checked,onote:$('#oNt').value.trim().slice(0,200),ocats:[...document.querySelectorAll('#oCats input:checked')].map(x=>x.value)}));toast('บันทึกแล้ว')},
   send(){needT(()=>{const b=S.docs[S.bill];sendKitchen(b,S.view==='sell');if(S.view==='sell')nextOrder('ส่งครัวแล้ว · '+tLabel(b.table))})},
   hold(){needT(()=>{const b=S.docs[S.bill];nextOrder('พักบิล '+tLabel(b.table)+' แล้ว')})},
   check(){needT(()=>{const b=S.docs[S.bill];reqPrint(b,'c',0,()=>printCheck(b))})},
