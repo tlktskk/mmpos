@@ -393,7 +393,7 @@ function leaveBill(){const b=S.docs[S.bill];if((S.view==='bill'||S.view==='sell'
 /* ---------- ออเดอร์ออนไลน์ (ลูกค้าสั่งผ่าน order.html) ---------- */
 const tLabel=t=>!t?'ยังไม่เลือกโต๊ะ':/^(กลับบ้าน|รับเอง ·|ส่ง ·)/.test(t)?t:'โต๊ะ '+t;
 const ooNew=()=>list('oorder').filter(o=>o.status==='new');
-const ORDER_URL=()=>new URL('order.html',location.href.split('#')[0].split('?')[0]).href;
+const ORDER_URL=()=>'https://tlktskk.github.io/mummaoorderonline/';
 function custSlip(b,k){const c=b.cust;if(!c)return '';const L=[];
   if(c.name||c.phone)L.push(esc([c.name,c.phone].filter(Boolean).join(' · ')));if(c.time)L.push('มารับ: '+esc(c.time));
   if(c.addr&&!k)L.push('ส่ง: '+esc(c.addr));if(c.map&&!k)L.push('มีหมุดแผนที่ในระบบ');if(c.note)L.push('หมายเหตุ: '+esc(c.note));
