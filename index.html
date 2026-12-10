@@ -1144,7 +1144,9 @@ function loadImg(src){return new Promise((ok,no)=>{const im=new Image();im.onloa
 /* ย่อ + ตัดขอบว่างรอบโลโก้ (เก็บต้นฉบับสีไว้ปรับโหมดทีหลังได้) */
 async function logoOrig(src){const im=await loadImg(src),k=Math.min(1,900/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k),cv=document.createElement('canvas');cv.width=w;cv.height=h;
   const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);const d=x.getImageData(0,0,w,h).data;let t=h,b=-1,l=w,rr=-1;
-  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const i=(y*w+xx)*4;if(d[i]<235||d[i+1]<235||d[i+2]<235){if(y<t)t=y;if(y>b)b=y;if(xx<l)l=xx;if(xx>rr)rr=xx}}
+  const px=(X,Y)=>{const i=(Y*w+X)*4;return[d[i],d[i+1],d[i+2]]},cs=[px(0,0),px(w-1,0),px(0,h-1),px(w-1,h-1)],df=(a,c)=>Math.abs(a[0]-c[0])+Math.abs(a[1]-c[1])+Math.abs(a[2]-c[2]);
+  let bg=[255,255,255];{const m=cs.filter(c=>cs.filter(e=>df(c,e)<60).length>=3);if(m.length)bg=m[0]}
+  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const i=(y*w+xx)*4;if(Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2])>60){if(y<t)t=y;if(y>b)b=y;if(xx<l)l=xx;if(xx>rr)rr=xx}}
   if(b<0)throw new Error('empty');const pd=Math.round(Math.max(rr-l,b-t)*.03),X=Math.max(0,l-pd),Y=Math.max(0,t-pd),W=Math.min(w,rr+pd+1)-X,H=Math.min(h,b+pd+1)-Y,K=Math.min(1,600/Math.max(W,H)),o=document.createElement('canvas');
   o.width=Math.round(W*K);o.height=Math.round(H*K);const ox=o.getContext('2d');ox.fillStyle='#fff';ox.fillRect(0,0,o.width,o.height);ox.drawImage(cv,X,Y,W,H,0,0,o.width,o.height);return o.toDataURL('image/jpeg',.9)}
 /* แปลงสำหรับเครื่องพิมพ์ใบเสร็จ: mode 'bw' ขาวดำคมชัด (หาจุดตัดอัตโนมัติ) / 'dither' ไล่เฉดด้วยจุด / 'gray' เทา */
