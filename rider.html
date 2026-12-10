@@ -35,6 +35,7 @@ ul{margin:8px 0;padding-left:22px}
 .sh{background:#fff;width:100%;max-width:600px;border-radius:18px 18px 0 0;padding:20px}
 .sum{display:flex;justify-content:space-between;font-weight:700}
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
 <header><h1 id="hN">ไรเดอร์</h1><small id="hT"></small></header>
@@ -52,6 +53,13 @@ async function rpc(fn,body){const r=await fetch(CLOUD.url+'/rest/v1/rpc/'+fn,{me
 let D={orders:[]},seen=null,busy=false,ac;
 function beep(){try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume();const t0=ac.currentTime+.02;[[1046,0],[1568,.2],[1046,.5],[1568,.7]].forEach(([f,t])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,t0+t);g.gain.exponentialRampToValueAtTime(.8,t0+t+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+t+.17);o.connect(g).connect(ac.destination);o.start(t0+t);o.stop(t0+t+.18)})}catch(e){}if(navigator.vibrate)navigator.vibrate([300,150,300])}
 document.addEventListener('pointerdown',()=>{try{ac=ac||new AudioContext();ac.resume()}catch(e){}},{passive:true});
+function crc(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
+function ppPayload(id,amt){const f=(t,v)=>t+String(v.length).padStart(2,'0')+v;id=String(id).replace(/\D/g,'');
+  const acc=id.length>=13?f(id.length===13?'02':'03',id):f('01',('0000000000000'+id.replace(/^0/,'66')).slice(-13));
+  const p=f('00','01')+f('01',amt?'12':'11')+f('29',f('00','A000000677010111')+acc)+f('58','TH')+f('53','764')+(amt?f('54',(+amt).toFixed(2)):'')+'6304';return p+crc(p)}
+const QRC={};function qrURL(id,amt){const t=ppPayload(id,amt);if(QRC[t])return QRC[t];if(typeof QRCode==='undefined')return '';const d=document.createElement('div');new QRCode(d,{text:t,width:480,height:480,correctLevel:QRCode.CorrectLevel.M});const c=d.querySelector('canvas');
+  if(!c)return '';const o=document.createElement('canvas');o.width=c.width+64;o.height=c.height+64;const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(c,32,32);return QRC[t]=o.toDataURL('image/png')}
+const due=o=>o.due!=null&&+o.due>0?+o.due:+o.total||0;
 const today=t=>new Date(+t).toDateString()===new Date().toDateString();
 function mapUrl(o){return o.map||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.addr||''))}
 function card(o){
@@ -60,23 +68,29 @@ function card(o){
   ${go?'<span class="tag">กำลังไปส่ง</span>':''}${dn?`<span class="tag" style="background:#e7f6ee;color:var(--ok)">ส่งแล้ว ${hm(o.rdone)} · ${o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด'}${o.billNo?' · บิล '+esc(o.billNo):''}</span>`:''}
   <div class="ad">${esc(o.addr)||'<i>ไม่ได้ใส่ที่อยู่ — ดูหมุดแผนที่</i>'}${o.note?`<br><b>ฝากบอก:</b> ${esc(o.note)}`:''}</div>
   <ul>${(o.lines||[]).map(l=>`<li>${l.q} × ${esc(l.name)}</li>`).join('')}</ul>
-  <div class="money">เก็บเงิน ฿${fm(o.total)}</div>
+  <div class="money">เก็บเงิน ฿${fm(due(o))}</div>
   ${dn?'':`<div class="row"><a class="b" href="tel:${esc(o.phone)}">📞 โทร ${esc(o.phone)}</a><a class="b" href="${esc(mapUrl(o))}" target="_blank" rel="noopener">🗺️ ${o.map?'เปิดหมุด':'ค้นแผนที่'}</a></div>
+  ${D.pp?`<div class="row"><button class="b" data-qr="${esc(o.id)}">📱 QR พร้อมเพย์ ฿${fm(due(o))} ให้ลูกค้าสแกน</button></div>`:''}
   <div class="row">${go?'':`<button class="b blue" data-go="${esc(o.id)}">รับของแล้ว ออกไปส่ง</button>`}<button class="b ok" data-dn="${esc(o.id)}">ส่งถึงแล้ว</button></div>`}</div>`;
 }
 function render(err){
   $('#hN').textContent=(D.shop?D.shop+' · ':'')+'ไรเดอร์';
   if(err){$('#main').innerHTML=`<div class="c"><p class="err">${esc(err)}</p><button class="b" onclick="load()">ลองใหม่</button></div>`;return}
   const act=D.orders.filter(o=>o.status!=='done'),dn=D.orders.filter(o=>o.status==='done'&&today(o.rdone)).sort((a,b)=>b.rdone-a.rdone);
-  const cash=dn.filter(o=>o.rpay!=='transfer').reduce((a,o)=>a+(+o.total||0),0),tr=dn.filter(o=>o.rpay==='transfer').reduce((a,o)=>a+(+o.total||0),0);
+  const cash=dn.filter(o=>o.rpay!=='transfer').reduce((a,o)=>a+due(o),0),tr=dn.filter(o=>o.rpay==='transfer').reduce((a,o)=>a+due(o),0);
   $('#main').innerHTML=`<h2>ต้องส่ง (${act.length})</h2>${act.map(card).join('')||'<div class="empty">ยังไม่มีออเดอร์ให้ส่ง — มีเข้ามาจะมีเสียงเตือน (เปิดหน้านี้ค้างไว้)</div>'}
   <h2>วันนี้ส่งแล้ว ${dn.length} เที่ยว</h2>${dn.length?`<div class="c"><div class="sum"><span>เงินสดที่ต้องส่งร้าน</span><span>฿${fm(cash)}</span></div><div class="sum" style="color:var(--mute);font-weight:500"><span>ลูกค้าโอน</span><span>฿${fm(tr)}</span></div></div>`:''}${dn.map(card).join('')}`;
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>act1(b.dataset.go,'delivering',''));
   document.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>payAsk(b.dataset.dn));
+  document.querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>qrShow(b.dataset.qr));
 }
 function toast(t){const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#1d1f22;color:#fff;padding:10px 16px;border-radius:12px;z-index:20;font-weight:700';document.body.appendChild(d);setTimeout(()=>d.remove(),3500)}
+function qrShow(id){const o=D.orders.find(x=>x.id===id),s=$('#sheet'),u=qrURL(D.pp,due(o));
+  s.innerHTML=`<div class="sh" style="text-align:center"><h2 style="margin:0">สแกนจ่าย ${esc(o.name)}</h2><div class="money" style="margin:4px 0 8px">฿${fm(due(o))}</div>${u?`<img src="${u}" alt="QR พร้อมเพย์" style="width:min(78vw,320px);display:block;margin:0 auto">`:'<p class="err">สร้าง QR ไม่ได้ (เน็ตไม่ดี?) ลองใหม่</p>'}
+  <p style="color:var(--mute);margin:8px 0">ให้ลูกค้าสแกนด้วยแอปธนาคาร ยอดขึ้นเอง · ดูสลิปให้ยอดตรงก่อนกด "ส่งถึงแล้ว → โอน"</p><div class="row"><button class="b" data-x>ปิด</button></div></div>`;
+  s.hidden=false;s.onclick=e=>{if(e.target===s||e.target.dataset.x!==undefined)s.hidden=true}}
 function payAsk(id){const o=D.orders.find(x=>x.id===id),s=$('#sheet');
-  s.innerHTML=`<div class="sh"><h2 style="margin:0 0 6px">ส่งถึง ${esc(o.name)} แล้ว</h2><div class="money" style="margin-bottom:12px">฿${fm(o.total)}</div><p style="margin:0 0 6px;color:var(--mute)">ลูกค้าจ่ายแบบไหน? (ระบบจะปิดบิลและออกเลขที่บิลให้เลย)</p><div class="row"><button class="b ok" data-p="cash">💵 เงินสด</button><button class="b blue" data-p="transfer">📲 โอน</button></div><div class="row"><button class="b" data-x>ยกเลิก</button></div></div>`;
+  s.innerHTML=`<div class="sh"><h2 style="margin:0 0 6px">ส่งถึง ${esc(o.name)} แล้ว</h2><div class="money" style="margin-bottom:12px">฿${fm(due(o))}</div><p style="margin:0 0 6px;color:var(--mute)">ลูกค้าจ่ายแบบไหน? (ระบบจะปิดบิลและออกเลขที่บิลให้เลย)</p><div class="row"><button class="b ok" data-p="cash">💵 เงินสด</button><button class="b blue" data-p="transfer">📲 โอน</button></div><div class="row"><button class="b" data-x>ยกเลิก</button></div></div>`;
   s.hidden=false;s.onclick=e=>{if(e.target===s||e.target.dataset.x!==undefined){s.hidden=true}};
   s.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{s.hidden=true;act1(id,'done',b.dataset.p)});
 }
