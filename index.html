@@ -342,7 +342,7 @@ function printWin(h){
   try{window.print()}catch(e){toast('สั่งพิมพ์ไม่ได้ — ลองเปิดใน Chrome')}
 }
 const okLogo=s=>typeof s==='string'&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(s);
-function slipHead(c){return `${okLogo(c.logo)?`<img class="logo" src="${c.logo}" style="width:${+c.logoW||40}mm" alt="">`:''}<div class="c big">${esc(c.name)}</div>${c.address?`<div class="c">${esc(c.address)}</div>`:''}${c.phone?`<div class="c">โทร ${esc(c.phone)}</div>`:''}<div class="hr"></div>`}
+function slipHead(c){return `${okLogo(c.logo)?`<img class="logo" src="${c.logo}" style="width:${Math.min(+c.paper===58?48:72,+c.logoW||40)}mm;max-width:100%" alt="">`:''}<div class="c big">${esc(c.name)}</div>${c.address?`<div class="c">${esc(c.address)}</div>`:''}${c.phone?`<div class="c">โทร ${esc(c.phone)}</div>`:''}<div class="hr"></div>`}
 function slipItems(b){return b.items.map(i=>`<div class="l"><span>${i.qty} ${esc(i.name)}${i.note?' ('+esc(i.note)+')':''}</span><span>${fm(i.price*i.qty)}</span></div>`).join('')}
 function printReceipt(b){
   const c=cfg(b.shop);
@@ -1005,9 +1005,12 @@ function vSettings(){setTimeout(hlpStatus,0);
   <label for="cT">โต๊ะ (คั่นด้วยจุลภาค เช่น 1,2,3,บาร์ 1 หรือพิมพ์ 1-10)</label><input id="cT" value="${esc(c.tables.join(', '))}">
   <label for="cPin">PIN ผู้จัดการ 4–6 หลัก (ล็อกหน้ารายงาน เมนู ตั้งค่า) ${c.pinH?'— ตั้งไว้แล้ว เว้นว่างถ้าไม่เปลี่ยน':'— ยังไม่ได้ตั้ง'}</label><div class="row"><input id="cPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" style="flex:1">${c.pinH?'<button class="btn danger" data-act="clearpin">ลบ PIN</button>':''}</div>
   <label for="lgF">โลโก้หัวบิล (รูป PNG/JPG — ระบบย่อและแปลงเป็นขาวดำให้)</label>
-  <div class="row" style="align-items:center">${okLogo(c.logo)?`<img src="${c.logo}" alt="โลโก้ร้าน" style="max-height:72px;max-width:180px;background:#fff;padding:6px;border-radius:8px;border:1px solid var(--line)">`:'<span class="muted">ยังไม่มีโลโก้</span>'}
+  <div class="row" style="align-items:center">${okLogo(c.logo)?'':'<span class="muted">ยังไม่มีโลโก้</span>'}
   <input type="file" id="lgF" accept="image/png,image/jpeg,image/webp" hidden><button class="btn sm" data-act="logopick">${okLogo(c.logo)?'เปลี่ยนโลโก้':'อัปโหลดโลโก้'}</button>${okLogo(c.logo)?'<button class="btn sm danger" data-act="logodel">ลบโลโก้</button>':''}</div>
-  ${okLogo(c.logo)?`<div class="form"><div><label for="lgW">ขนาดโลโก้บนบิล</label><select id="lgW">${[[25,'เล็ก'],[40,'กลาง'],[55,'ใหญ่']].map(([v,t])=>`<option value="${v}" ${(+c.logoW||40)==v?'selected':''}>${t}</option>`).join('')}</select></div><div><label>&nbsp;</label><label style="display:flex;gap:8px;color:var(--ink);margin:0"><input type="checkbox" id="lgBW" style="width:22px;min-height:22px" ${c.logoBW!==false?'checked':''}> ขาวดำ (แนะนำ)</label></div></div>`:''}
+  ${okLogo(c.logo)?`<label for="lgW">ขนาดโลโก้บนใบเสร็จ: <b id="lgV">${Math.min(logoMax(),+c.logoW||40)} มม.</b> <small>(กระดาษ ${+c.paper===58?58:80} มม. ใส่ได้สูงสุด ${logoMax()} มม.)</small></label>
+  <input type="range" id="lgW" min="15" max="${logoMax()}" step="1" value="${Math.min(logoMax(),+c.logoW||40)}" style="width:100%;min-height:36px;padding:0">
+  <div style="background:#fff;border:1px dashed var(--line);border-radius:8px;padding:8px 0;width:${+c.paper===58?58:80}mm;max-width:100%;margin-top:6px;text-align:center;overflow:hidden"><img id="lgPv" src="${c.logo}" alt="โลโก้ร้าน" style="width:${Math.min(logoMax(),+c.logoW||40)}mm;max-width:100%;display:block;margin:0 auto"><div style="color:#000;font:700 13px Tahoma,sans-serif;margin-top:4px">${esc(c.name)}</div><small style="color:#555">ตัวอย่างหัวใบเสร็จ (ขนาดจริงบนจอ)</small></div>
+  <label for="lgM">แบบการพิมพ์</label><select id="lgM">${[['bw','ขาวดำคมชัด (เหมาะกับโลโก้ตัวหนังสือ/ลายเส้น)'],['dither','ไล่เฉดด้วยจุด (เหมาะกับโลโก้หลายสี/รูปภาพ)'],['gray','สีเทา (ให้เครื่องพิมพ์จัดการเอง)']].map(([v,t])=>`<option value="${v}" ${logoMode(c)===v?'selected':''}>${t}</option>`).join('')}</select>`:''}
   <label for="cF">ข้อความท้ายใบเสร็จ</label><input id="cF" value="${esc(c.footer)}">
   <div class="form"><div><label for="cW">ขนาดกระดาษเครื่องพิมพ์</label><select id="cW"><option value="58" ${c.paper==58?'selected':''}>58 มม.</option><option value="80" ${c.paper==80?'selected':''}>80 มม.</option></select></div>
   <div><label>&nbsp;</label><label style="display:flex;gap:8px;color:var(--ink);margin:0"><input type="checkbox" id="cK" style="width:22px;min-height:22px" ${c.kPrint?'checked':''}> พิมพ์ใบสั่งเข้าครัวทุกครั้งที่กดส่งครัว</label></div></div>
@@ -1120,7 +1123,7 @@ const A={
     const pin=g('#cPin');if(pin&&!/^\d{4,6}$/.test(pin)){toast('PIN ต้องเป็นตัวเลข 4–6 หลัก');return}const pinH=pin?await sha(pin):cfg().pinH;
     put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{name:g('#cN')||cfg().name,phone:g('#cPh'),address:g('#cA'),promptpay:g('#cPP').replace(/\D/g,''),tables:t,footer:g('#cF'),paper:+$('#cW').value,prIP:g('#cIP').replace(/[^0-9.]/g,''),drawer:$('#cDr').checked,kPrint:$('#cK').checked,pinH,logoW:$('#lgW')?+$('#lgW').value:cfg().logoW,sample:false}));toast(pin?'บันทึกแล้ว · ตั้ง PIN แล้ว':'บันทึกแล้ว')},
   logopick(){$('#lgF').click()},
-  async logodel(){if(await ask('ลบโลโก้ออกจากหัวบิล?','ลบ')){const c=Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{});delete c.logo;delete c.logoSrc;put(c)}},
+  async logodel(){if(await ask('ลบโลโก้ออกจากหัวบิล?','ลบ')){const c=Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{});delete c.logo;delete c.logoSrc;delete c.logoO;put(c)}},
   stset(){if(!S.sb||S.cs!=='online'){toast('ต้องออนไลน์ (ล็อกอินซิงก์) ก่อน จึงจะตั้งเครื่องพิมพ์หลักได้');return}LS.set('rpos_stSince',Date.now());LS.set('rpos_pd',[]);put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{station:DEV,stationName:devName()}));toast('ตั้งเครื่องนี้เป็นเครื่องพิมพ์หลักแล้ว')},
   stoff(){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{station:'',stationName:''}));toast('ยกเลิกเครื่องพิมพ์หลักแล้ว — ทุกเครื่องพิมพ์เอง')},
   testprint(){const c=cfg();printHTML(slipHead(c)+'<div class="c">ทดสอบเครื่องพิมพ์</div><div class="c">'+dt(Date.now())+'</div><div class="hr"></div><div class="c">'+esc(c.footer)+'</div>')},
@@ -1137,15 +1140,35 @@ const A={
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const f=A[el.dataset.act];if(f)f(el.dataset.v,el)});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lP')A.login()});
 document.addEventListener('input',e=>{if(e.target.id==='msearch'){S.q=e.target.value;$('#mgrid').innerHTML=menuGrid()}});
-function makeLogo(src,bw){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const W=Math.min(512,im.naturalWidth),H=Math.round(im.naturalHeight*W/im.naturalWidth),cv=document.createElement('canvas');cv.width=W;cv.height=Math.min(H,320);
-  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0,W,H);
-  if(bw){const d=x.getImageData(0,0,cv.width,cv.height),p=d.data;for(let i=0;i<p.length;i+=4){const a=p[i+3]/255,l=(0.299*p[i]+0.587*p[i+1]+0.114*p[i+2])*a+255*(1-a),v=l<150?0:255;p[i]=p[i+1]=p[i+2]=v;p[i+3]=255}x.putImageData(d,0,0)}
-  let out=cv.toDataURL('image/png');if(out.length>120000)out=cv.toDataURL('image/jpeg',.8);ok(out)};im.onerror=()=>no();im.src=src})}
-async function setLogo(src,bw){try{const logo=await makeLogo(src,bw);put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{logo,logoBW:bw,logoW:cfg().logoW||40}));toast('ใส่โลโก้แล้ว — กดทดสอบพิมพ์เพื่อดู')}catch(e){toast('อ่านรูปไม่ได้ ลองไฟล์ PNG หรือ JPG')}}
+function loadImg(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src})}
+/* ย่อ + ตัดขอบว่างรอบโลโก้ (เก็บต้นฉบับสีไว้ปรับโหมดทีหลังได้) */
+async function logoOrig(src){const im=await loadImg(src),k=Math.min(1,900/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k),cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);const d=x.getImageData(0,0,w,h).data;let t=h,b=-1,l=w,rr=-1;
+  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const i=(y*w+xx)*4;if(d[i]<235||d[i+1]<235||d[i+2]<235){if(y<t)t=y;if(y>b)b=y;if(xx<l)l=xx;if(xx>rr)rr=xx}}
+  if(b<0)throw new Error('empty');const pd=Math.round(Math.max(rr-l,b-t)*.03),X=Math.max(0,l-pd),Y=Math.max(0,t-pd),W=Math.min(w,rr+pd+1)-X,H=Math.min(h,b+pd+1)-Y,K=Math.min(1,600/Math.max(W,H)),o=document.createElement('canvas');
+  o.width=Math.round(W*K);o.height=Math.round(H*K);const ox=o.getContext('2d');ox.fillStyle='#fff';ox.fillRect(0,0,o.width,o.height);ox.drawImage(cv,X,Y,W,H,0,0,o.width,o.height);return o.toDataURL('image/jpeg',.9)}
+/* แปลงสำหรับเครื่องพิมพ์ใบเสร็จ: mode 'bw' ขาวดำคมชัด (หาจุดตัดอัตโนมัติ) / 'dither' ไล่เฉดด้วยจุด / 'gray' เทา */
+async function makeLogo(src,mode){const im=await loadImg(src),k=Math.min(1,576/im.naturalWidth,420/im.naturalHeight),W=Math.max(1,Math.round(im.naturalWidth*k)),H=Math.max(1,Math.round(im.naturalHeight*k)),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H),p=d.data,n=W*H,L=new Float32Array(n);
+  for(let i=0;i<n;i++)L[i]=0.299*p[i*4]+0.587*p[i*4+1]+0.114*p[i*4+2];
+  if(mode==='bw'){const hist=new Array(256).fill(0);let cnt=0;for(let i=0;i<n;i++)if(L[i]<245){hist[L[i]|0]++;cnt++}
+    let th=150;if(cnt){let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=-1;for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=cnt-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;th=t}}th=Math.max(th+1,Math.min(230,th+1))}
+    for(let i=0;i<n;i++){const v=L[i]<th?0:255;p[i*4]=p[i*4+1]=p[i*4+2]=v}}
+  else if(mode==='dither'){for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=y*W+xx,o=L[i],v=o<128?0:255,e=o-v;L[i]=v;
+      if(xx+1<W)L[i+1]+=e*7/16;if(y+1<H){if(xx>0)L[i+W-1]+=e*3/16;L[i+W]+=e*5/16;if(xx+1<W)L[i+W+1]+=e/16}}
+    for(let i=0;i<n;i++)p[i*4]=p[i*4+1]=p[i*4+2]=L[i]}
+  else for(let i=0;i<n;i++)p[i*4]=p[i*4+1]=p[i*4+2]=L[i];
+  for(let i=0;i<n;i++)p[i*4+3]=255;x.putImageData(d,0,0);let out=cv.toDataURL('image/png');if(out.length>150000)out=cv.toDataURL('image/jpeg',.85);return out}
+const logoMode=c=>c.logoMode||(c.logoBW===false?'gray':'bw');
+const logoMax=()=>(+cfg().paper===58?48:72);
+async function setLogo(src,mode){try{const c0=cfg(),o=src.startsWith('data:image/jpeg')&&c0.logoO===src?src:await logoOrig(src),logo=await makeLogo(o,mode);
+  put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{logo,logoO:o,logoMode:mode,logoW:Math.min(logoMax(),+c0.logoW||40)}));toast('ใส่โลโก้แล้ว — ปรับขนาดได้ แล้วกดทดสอบพิมพ์เพื่อดู')}
+  catch(e){toast('อ่านรูปไม่ได้ ลองไฟล์ PNG หรือ JPG')}}
 let logoSrc='';
+document.addEventListener('input',e=>{if(e.target.id==='lgW'){const v=+e.target.value,pv=$('#lgPv'),lb=$('#lgV');if(pv)pv.style.width=v+'mm';if(lb)lb.textContent=v+' มม.'}});
 document.addEventListener('change',e=>{
-  if(e.target.id==='lgF'){const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>8e6){toast('ไฟล์ใหญ่เกินไป');return}const rd=new FileReader();rd.onload=()=>{logoSrc=rd.result;setLogo(logoSrc,$('#lgBW')?$('#lgBW').checked:true)};rd.readAsDataURL(f);return}
-  if(e.target.id==='lgBW'){if(logoSrc)setLogo(logoSrc,e.target.checked);else{const c=Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{logoBW:e.target.checked});put(c);toast('ใช้ได้กับโลโก้ที่อัปโหลดใหม่ครั้งถัดไป')}return}
+  if(e.target.id==='lgF'){const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>15e6){toast('ไฟล์ใหญ่เกินไป');return}const rd=new FileReader();rd.onload=()=>{logoSrc=rd.result;setLogo(logoSrc,logoMode(cfg()))};rd.readAsDataURL(f);return}
+  if(e.target.id==='lgM'){const c=cfg(),src=c.logoO||logoSrc;if(src)setLogo(src,e.target.value);else toast('อัปโหลดโลโก้ใหม่อีกครั้ง เพื่อเปลี่ยนแบบ');return}
   if(e.target.id==='lgW'){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{logoW:+e.target.value}));return}
   if(e.target.id==='rF'||e.target.id==='rT'){S.rep[e.target.id==='rF'?'from':'to']=e.target.value;S.pend=false;render()}
   if(e.target.id==='restoreFile'){const f=e.target.files[0];if(!f)return;f.text().then(async t=>{const j=JSON.parse(t);if(!j.docs)throw 0;if(!await ask('นำเข้า '+Object.keys(j.docs).length+' รายการจากไฟล์สำรอง? รายการที่ใหม่กว่าในเครื่องจะไม่ถูกทับ','นำเข้า'))return;
