@@ -86,6 +86,7 @@ nav .badge{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;fon
 .pp .mbtn{min-height:118px;border:0;color:#1b1b1b;text-align:center;align-items:center;justify-content:center;gap:6px;padding:12px 8px}
 .pp .mbtn span{font-size:20px;font-weight:700;line-height:1.25}.pp .mbtn b{color:#1b1b1b;font-size:16px;background:rgba(255,255,255,.55);border-radius:999px;padding:2px 10px}
 .pp .mbtn small,.pp .mbtn small[style]{color:#1b1b1b!important;opacity:.8}
+.pp .mbtn.im{justify-content:flex-end;color:#fff;min-height:150px;background-size:cover!important;background-position:center!important}.pp .mbtn.im span{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);font-size:18px}.pp .mbtn.im b{background:rgba(0,0,0,.55);color:#fff}.pp .mbtn.im small,.pp .mbtn.im small[style]{color:#fff!important}
 .bside{background:var(--pan);border-left:1px solid var(--line);display:flex;flex-direction:column}
 .bhead{padding:14px 16px;border-bottom:1px solid var(--line)}
 .blist{flex:1;overflow-y:auto;padding:4px 0}
@@ -469,7 +470,7 @@ language sql security definer set search_path = public stable as $$
         'note', coalesce(data->>'onote', ''))
       from pos_docs where id = 'cfg_main'),
     'menu', coalesce((select jsonb_agg(jsonb_build_object(
-        'id', data->>'id', 'name', data->>'name', 'price', (data->>'price')::numeric,
+        'id', data->>'id', 'name', data->>'name', 'price', (data->>'price')::numeric, 'img', coalesce(data->>'img', ''),
         'cat', coalesce(nullif(data->>'cat',''), 'อื่นๆ'),
         'groups', coalesce((select jsonb_agg(jsonb_build_object('name', g->>'name', 'multi', coalesce((g->>'multi')::boolean,false),
                     'opts', coalesce((select jsonb_agg(jsonb_build_object('n', o->>'n', 'p', coalesce(nullif(o->>'p','')::numeric,0))) from jsonb_array_elements(g->'opts') o), '[]'::jsonb)))
@@ -608,6 +609,19 @@ revoke all on function public.rider_orders(text) from public;
 revoke all on function public.rider_set(text, text, text, text) from public;
 grant execute on function public.rider_orders(text) to anon, authenticated;
 grant execute on function public.rider_set(text, text, text, text) to anon, authenticated;
+
+-- mmPOS: ที่เก็บรูปเมนู (ใครก็ดูรูปได้ แต่อัปโหลด/แก้/ลบได้เฉพาะพนักงานที่ล็อกอิน)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('menu', 'menu', true, 2097152, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = true, file_size_limit = 2097152, allowed_mime_types = array['image/jpeg','image/png','image/webp'];
+drop policy if exists "menu img read" on storage.objects;
+drop policy if exists "menu img insert" on storage.objects;
+drop policy if exists "menu img update" on storage.objects;
+drop policy if exists "menu img delete" on storage.objects;
+create policy "menu img read" on storage.objects for select to authenticated using (bucket_id = 'menu');
+create policy "menu img insert" on storage.objects for insert to authenticated with check (bucket_id = 'menu');
+create policy "menu img update" on storage.objects for update to authenticated using (bucket_id = 'menu') with check (bucket_id = 'menu');
+create policy "menu img delete" on storage.objects for delete to authenticated using (bucket_id = 'menu');
 `;
 
 /* ---------- หน้าบิล ---------- */
@@ -616,7 +630,7 @@ function menuGrid(){
   const q=S.q.trim().toLowerCase();
   const ms=list('menu').filter(m=>m.active!==false&&(!S.cat||(m.cat||'อื่นๆ')===S.cat)&&(!q||m.name.toLowerCase().includes(q)));
   const PAL=['#F5873A','#4CC274','#F45D5D','#A57EEB','#3FB1E5','#E8BA30','#9BCC45','#EE7FB0','#2EC4B6','#FF9F68'],allc=[...new Set(list('menu').map(x=>x.cat||'อื่นๆ'))].sort((a,b)=>a.localeCompare(b,'th'));
-  return ms.length?ms.map(m=>`<button class="mbtn" style="background:${PAL[allc.indexOf(m.cat||'อื่นๆ')%PAL.length]}" data-act="add" data-v="${m.id}"><span>${esc(m.name)}</span>${outOf(m)?'<small>วัตถุดิบไม่พอ</small>':''}${(m.groups||[]).length?'<small style="color:var(--mute)">มีตัวเลือก</small>':''}<b>${(m.groups||[]).length?'เริ่ม ':''}฿${fm(m.price)}</b></button>`).join(''):'<div class="empty">ไม่พบเมนู</div>';
+  return ms.length?ms.map(m=>`<button class="mbtn${m.img?' im':''}" style="background:${m.img?`linear-gradient(rgba(0,0,0,0) 35%,rgba(0,0,0,.75)),url('${esc(m.img)}')`:PAL[allc.indexOf(m.cat||'อื่นๆ')%PAL.length]}" data-act="add" data-v="${m.id}"><span>${esc(m.name)}</span>${outOf(m)?'<small>วัตถุดิบไม่พอ</small>':''}${(m.groups||[]).length?'<small style="color:var(--mute)">มีตัวเลือก</small>':''}<b>${(m.groups||[]).length?'เริ่ม ':''}฿${fm(m.price)}</b></button>`).join(''):'<div class="empty">ไม่พบเมนู</div>';
 }
 function vBill(){
   const b=S.docs[S.bill];if(!b||b._del||b.status!=='open'){S.view='tables';return vTables()}
@@ -751,7 +765,7 @@ function vMenu(){
   return `<section class="band"><div class="row"><h1>เมนู</h1><span class="muted">${ms.length} รายการ</span><span class="sp"></span>${list('menu').some(m=>m.sample)?'<button class="btn danger" data-act="clearsample">ลบเมนูตัวอย่าง</button>':''}<button class="btn" data-act="tpls">ชุดตัวเลือก (${tpls().length})</button><button class="btn pri" data-act="menuedit" data-v="">+ เพิ่มเมนู</button></div>
   <div class="cats" style="margin-top:12px;flex-wrap:wrap"><button data-act="mcat" data-v="" class="${S.mcat?'':'on'}">ทั้งหมด (${all.length})</button>${cats.map(c=>`<button data-act="mcat" data-v="${esc(c)}" class="${S.mcat===c?'on':''}">${esc(c)} (${all.filter(m=>(m.cat||'อื่นๆ')===c).length})</button>`).join('')}</div>
   <div class="card" style="margin-top:12px;padding:6px 12px"><table class="stack"><thead><tr><th>เมนู</th><th>หมวด</th><th class="num">ราคา</th><th class="num">ต้นทุนวัตถุดิบ</th><th>ส่งครัว</th><th></th></tr></thead><tbody>
-  ${ms.map(m=>{const c=cost(m);return `<tr style="${m.active===false?'opacity:.5':''}"><td><b>${esc(m.name)}</b>${m.active===false?' <small class="muted">(ปิดขาย)</small>':''}${(m.groups||[]).map(g=>`<div class="muted" style="font-size:13px">${g.tpl?'🔗 ':''}${esc(g.name)}: ${g.opts.map(o=>esc(o.n)+(o.p?' +'+fm(o.p):'')).join(', ')}</div>`).join('')}</td><td>${esc(m.cat||'อื่นๆ')}</td><td class="num">฿${fm(m.price)}</td><td class="num">${c?'฿'+fm(Math.round(c*100)/100)+' <small class="muted">('+Math.round(c/m.price*100)+'%)</small>':'—'}</td><td>${m.kitchen!==false?'ใช่':'ไม่'}</td><td><button class="btn sm" data-act="menuedit" data-v="${m.id}">แก้ไข</button></td></tr>`}).join('')}
+  ${ms.map(m=>{const c=cost(m);return `<tr style="${m.active===false?'opacity:.5':''}"><td>${m.img?`<img src="${esc(m.img)}" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:8px">`:''}<b>${esc(m.name)}</b>${m.active===false?' <small class="muted">(ปิดขาย)</small>':''}${(m.groups||[]).map(g=>`<div class="muted" style="font-size:13px">${g.tpl?'🔗 ':''}${esc(g.name)}: ${g.opts.map(o=>esc(o.n)+(o.p?' +'+fm(o.p):'')).join(', ')}</div>`).join('')}</td><td>${esc(m.cat||'อื่นๆ')}</td><td class="num">฿${fm(m.price)}</td><td class="num">${c?'฿'+fm(Math.round(c*100)/100)+' <small class="muted">('+Math.round(c/m.price*100)+'%)</small>':'—'}</td><td>${m.kitchen!==false?'ใช่':'ไม่'}</td><td><button class="btn sm" data-act="menuedit" data-v="${m.id}">แก้ไข</button></td></tr>`}).join('')}
   </tbody></table>${ms.length?'':'<div class="empty">ยังไม่มีเมนู</div>'}</div></section>`;
 }
 /* ---------- ชุดตัวเลือก (ใช้ซ้ำหลายเมนู แก้ที่เดียวอัปเดตทุกเมนู) ---------- */
@@ -820,6 +834,8 @@ function menuModal(id){
   modal(`<h2>${id?'แก้ไขเมนู':'เพิ่มเมนู'}</h2><div class="form"><div><label for="fN">ชื่อเมนู</label><input id="fN" value="${esc(m.name)}" autofocus></div><div><label for="fP">ราคา (บาท)</label><input id="fP" inputmode="decimal" value="${esc(m.price)}"></div>
   <div><label for="fC">หมวด</label><input id="fC" list="catl" value="${esc(m.cat)}"><datalist id="catl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
   <div><label>&nbsp;</label><label style="display:flex;gap:8px;color:var(--ink);margin:0"><input type="checkbox" id="fK" style="width:22px;min-height:22px" ${m.kitchen!==false?'checked':''}> ต้องส่งเข้าครัว/บาร์ทำ</label><label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="fA" style="width:22px;min-height:22px" ${m.active!==false?'checked':''}> เปิดขาย</label></div></div>
+  <label>รูปเมนู</label><div class="row" style="align-items:center;gap:10px"><div id="iPv" style="width:110px;height:110px;border-radius:12px;background:var(--bg) center/cover no-repeat;${m.img?`background-image:url('${esc(m.img)}');`:''}display:grid;place-items:center;color:var(--mute);font-size:13px;border:1px solid var(--line)">${m.img?'':'ไม่มีรูป'}</div>
+  <label class="btn sm" style="margin:0;cursor:pointer;display:inline-flex;align-items:center">📷 เลือก/ถ่ายรูป<input type="file" id="iF" accept="image/*" hidden></label><button class="btn sm danger" id="iX" ${m.img?'':'disabled'}>ลบรูป</button><small class="muted" id="iSt"></small></div>
   <label>สูตร — วัตถุดิบที่ตัดสต็อกต่อ 1 ที่</label><div id="rec">${recH()}</div>${stocks.length?'<button class="btn sm" id="rAdd" style="margin-top:8px">+ เพิ่มวัตถุดิบ</button>':'<p class="muted">เพิ่มวัตถุดิบในแท็บ สต็อก ก่อน</p>'}
   <label style="margin-top:18px">ตัวเลือก — เช่น เลือกเนื้อสัตว์ หรือเพิ่มไข่ดาว (ราคาที่ใส่คือราคาที่บวกเพิ่มจากราคาเมนู)</label><div id="grp"></div>
   <div class="row" style="margin-top:8px;flex-wrap:wrap" id="gBtns">${tpls().map(t=>`<button class="btn sm" data-tp="${t.id}">🔗 + ${esc(t.name)}</button>`).join('')}<button class="btn sm" id="gAdd">+ กลุ่มตัวเลือกใหม่</button>${tpls().length?'':'<button class="btn sm" id="gMeat">+ เนื้อสัตว์ (หมูสับ หมูชิ้น ไก่ กุ้ง หมึก เนื้อ)</button><button class="btn sm" id="gExtra">+ ไข่ดาว / พิเศษ</button>'}</div>
@@ -861,7 +877,18 @@ function menuModal(id){
     if(el.querySelector('#gExtra'))el.querySelector('#gExtra').onclick=()=>{const egg=find('ไข่');m.groups.push({name:'เพิ่ม',multi:true,opts:[{n:'ไข่ดาว',p:10,s:egg,q:egg?1:0},{n:'ไข่เจียว',p:15,s:egg,q:egg?2:0},{n:'พิเศษ',p:10,s:'',q:0}]});gDraw()};
     el.querySelector('#fX').onclick=close;
     const fd=el.querySelector('#fDel');if(fd)fd.onclick=async()=>{if(await ask('ลบเมนู "'+m0.name+'"?','ลบ'))del(m0)};
-    el.querySelector('#fS').onclick=()=>{const n=el.querySelector('#fN').value.trim(),p=parseFloat(el.querySelector('#fP').value);
+    const iPv=el.querySelector('#iPv'),iSt=el.querySelector('#iSt'),iX=el.querySelector('#iX');let iBusy=false;
+    const iShow=()=>{iPv.style.backgroundImage=m.img?`url('${m.img}')`:'';iPv.textContent=m.img?'':'ไม่มีรูป';iX.disabled=!m.img};
+    iX.onclick=()=>{m.img='';iShow();iSt.textContent='กดบันทึกเพื่อยืนยัน'};
+    el.querySelector('#iF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+      if(!S.sb||S.cs==='login'||S.cs==='err'){toast('ต้องล็อกอินคลาวด์ก่อน ถึงจะใส่รูปได้');return}
+      iBusy=true;iSt.textContent='กำลังย่อและอัปโหลด…';
+      try{const bm=await createImageBitmap(f),k=Math.min(1,640/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);
+        const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.8)),path=m.id+'.jpg';
+        const {error}=await S.sb.storage.from('menu').upload(path,blob,{upsert:true,contentType:'image/jpeg',cacheControl:'3600'});if(error)throw error;
+        m.img=S.sb.storage.from('menu').getPublicUrl(path).data.publicUrl+'?v='+Date.now();iShow();iSt.textContent='อัปโหลดแล้ว ('+Math.round(blob.size/1024)+' KB) — กดบันทึก';}
+      catch(err){iSt.textContent='';toast('อัปโหลดรูปไม่ได้: '+(err.message||err))}iBusy=false};
+    el.querySelector('#fS').onclick=()=>{if(iBusy){toast('รออัปโหลดรูปให้เสร็จก่อน');return}const n=el.querySelector('#fN').value.trim(),p=parseFloat(el.querySelector('#fP').value);
       if(!n||!(p>=0)){toast('ใส่ชื่อและราคาให้ครบ');return}
       Object.assign(m,{name:n,price:p,cat:el.querySelector('#fC').value.trim(),kitchen:el.querySelector('#fK').checked,active:el.querySelector('#fA').checked,sample:false});
       m.recipe=m.recipe.filter(r=>r.s&&r.q>0);
