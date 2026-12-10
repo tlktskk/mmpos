@@ -1006,7 +1006,7 @@ function vSettings(){setTimeout(hlpStatus,0);
   <label for="cPin">PIN ผู้จัดการ 4–6 หลัก (ล็อกหน้ารายงาน เมนู ตั้งค่า) ${c.pinH?'— ตั้งไว้แล้ว เว้นว่างถ้าไม่เปลี่ยน':'— ยังไม่ได้ตั้ง'}</label><div class="row"><input id="cPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" style="flex:1">${c.pinH?'<button class="btn danger" data-act="clearpin">ลบ PIN</button>':''}</div>
   <label for="lgF">โลโก้หัวบิล (รูป PNG/JPG — ระบบย่อและแปลงเป็นขาวดำให้)</label>
   <div class="row" style="align-items:center">${okLogo(c.logo)?'':'<span class="muted">ยังไม่มีโลโก้</span>'}
-  <input type="file" id="lgF" accept="image/png,image/jpeg,image/webp" hidden><button class="btn sm" data-act="logopick">${okLogo(c.logo)?'เปลี่ยนโลโก้':'อัปโหลดโลโก้'}</button>${okLogo(c.logo)?'<button class="btn sm danger" data-act="logodel">ลบโลโก้</button>':''}</div>
+  <input type="file" id="lgF" accept="image/png,image/jpeg,image/webp" hidden><button class="btn sm" data-act="logopick">${okLogo(c.logo)?'เปลี่ยนโลโก้':'อัปโหลดโลโก้'}</button>${okLogo(c.logo)?'<button class="btn sm" data-act="logocrop">✂️ ปรับกรอบ/ตำแหน่ง</button><button class="btn sm danger" data-act="logodel">ลบโลโก้</button>':''}</div>
   ${okLogo(c.logo)?`<label for="lgW">ขนาดโลโก้บนใบเสร็จ: <b id="lgV">${Math.min(logoMax(),+c.logoW||40)} มม.</b> <small>(เลื่อนขวา = ใหญ่ขึ้น · สูงสุดเต็มหน้ากระดาษ ${logoMax()} มม.)</small></label>
   <input type="range" id="lgW" min="15" max="${logoMax()}" step="1" value="${Math.min(logoMax(),+c.logoW||40)}" style="width:100%;min-height:36px;padding:0">
   <div style="background:#fff;border:1px dashed var(--line);border-radius:8px;padding:8px 0;width:${+c.paper===58?58:80}mm;max-width:100%;margin-top:6px;text-align:center;overflow:hidden"><img id="lgPv" src="${c.logo}" alt="โลโก้ร้าน" style="width:${Math.min(logoMax(),+c.logoW||40)}mm;max-width:100%;display:block;margin:0 auto"><div style="color:#000;font:700 13px Tahoma,sans-serif;margin-top:4px">${esc(c.name)}</div><small style="color:#555">ตัวอย่างหัวใบเสร็จ (ขนาดจริงบนจอ)</small></div>
@@ -1123,7 +1123,8 @@ const A={
     const pin=g('#cPin');if(pin&&!/^\d{4,6}$/.test(pin)){toast('PIN ต้องเป็นตัวเลข 4–6 หลัก');return}const pinH=pin?await sha(pin):cfg().pinH;
     put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{name:g('#cN')||cfg().name,phone:g('#cPh'),address:g('#cA'),promptpay:g('#cPP').replace(/\D/g,''),tables:t,footer:g('#cF'),paper:+$('#cW').value,prIP:g('#cIP').replace(/[^0-9.]/g,''),drawer:$('#cDr').checked,kPrint:$('#cK').checked,pinH,logoW:$('#lgW')?+$('#lgW').value:cfg().logoW,sample:false}));toast(pin?'บันทึกแล้ว · ตั้ง PIN แล้ว':'บันทึกแล้ว')},
   logopick(){$('#lgF').click()},
-  async logodel(){if(await ask('ลบโลโก้ออกจากหัวบิล?','ลบ')){const c=Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{});delete c.logo;delete c.logoSrc;delete c.logoO;put(c)}},
+  logocrop(){const c=cfg(),src=c.logoR||c.logoO||logoSrc;if(src)logoCrop(src);else toast('อัปโหลดโลโก้ใหม่อีกครั้ง')},
+  async logodel(){if(await ask('ลบโลโก้ออกจากหัวบิล?','ลบ')){const c=Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{});delete c.logo;delete c.logoSrc;delete c.logoO;delete c.logoR;delete c.logoC;put(c)}},
   stset(){if(!S.sb||S.cs!=='online'){toast('ต้องออนไลน์ (ล็อกอินซิงก์) ก่อน จึงจะตั้งเครื่องพิมพ์หลักได้');return}LS.set('rpos_stSince',Date.now());LS.set('rpos_pd',[]);put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{station:DEV,stationName:devName()}));toast('ตั้งเครื่องนี้เป็นเครื่องพิมพ์หลักแล้ว')},
   stoff(){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{station:'',stationName:''}));toast('ยกเลิกเครื่องพิมพ์หลักแล้ว — ทุกเครื่องพิมพ์เอง')},
   testprint(){const c=cfg();printHTML(slipHead(c)+'<div class="c">ทดสอบเครื่องพิมพ์</div><div class="c">'+dt(Date.now())+'</div><div class="hr"></div><div class="c">'+esc(c.footer)+'</div>')},
@@ -1141,14 +1142,44 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lP')A.login()});
 document.addEventListener('input',e=>{if(e.target.id==='msearch'){S.q=e.target.value;$('#mgrid').innerHTML=menuGrid()}});
 function loadImg(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src})}
-/* ย่อ + ตัดขอบว่างรอบโลโก้ (เก็บต้นฉบับสีไว้ปรับโหมดทีหลังได้) */
-async function logoOrig(src){const im=await loadImg(src),k=Math.min(1,900/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k),cv=document.createElement('canvas');cv.width=w;cv.height=h;
-  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);const d=x.getImageData(0,0,w,h).data;let t=h,b=-1,l=w,rr=-1;
+/* โลโก้: ย่อรูปดิบ → หากรอบอัตโนมัติ → ให้เจ้าของลาก/ปรับกรอบเองได้ → ตัดตามกรอบ */
+async function logoRaw(src){const im=await loadImg(src),k=Math.min(1,800/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k)),cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);return cv}
+function logoAuto(cv){const w=cv.width,h=cv.height,d=cv.getContext('2d').getImageData(0,0,w,h).data;let t=h,b=-1,l=w,rr=-1;
   const px=(X,Y)=>{const i=(Y*w+X)*4;return[d[i],d[i+1],d[i+2]]},cs=[px(0,0),px(w-1,0),px(0,h-1),px(w-1,h-1)],df=(a,c)=>Math.abs(a[0]-c[0])+Math.abs(a[1]-c[1])+Math.abs(a[2]-c[2]);
   let bg=[255,255,255];{const m=cs.filter(c=>cs.filter(e=>df(c,e)<60).length>=3);if(m.length)bg=m[0]}
   for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const i=(y*w+xx)*4;if(Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2])>60){if(y<t)t=y;if(y>b)b=y;if(xx<l)l=xx;if(xx>rr)rr=xx}}
-  if(b<0)throw new Error('empty');const pd=Math.round(Math.max(rr-l,b-t)*.03),X=Math.max(0,l-pd),Y=Math.max(0,t-pd),W=Math.min(w,rr+pd+1)-X,H=Math.min(h,b+pd+1)-Y,K=Math.min(1,600/Math.max(W,H)),o=document.createElement('canvas');
-  o.width=Math.round(W*K);o.height=Math.round(H*K);const ox=o.getContext('2d');ox.fillStyle='#fff';ox.fillRect(0,0,o.width,o.height);ox.drawImage(cv,X,Y,W,H,0,0,o.width,o.height);return o.toDataURL('image/jpeg',.9)}
+  if(b<0)return{x:0,y:0,w,h};const pd=Math.round(Math.max(rr-l,b-t)*.03),X=Math.max(0,l-pd),Y=Math.max(0,t-pd);return{x:X,y:Y,w:Math.min(w,rr+pd+1)-X,h:Math.min(h,b+pd+1)-Y}}
+function logoCut(cv,r){const K=Math.min(1,600/Math.max(r.w,r.h)),o=document.createElement('canvas');o.width=Math.max(1,Math.round(r.w*K));o.height=Math.max(1,Math.round(r.h*K));
+  const ox=o.getContext('2d');ox.fillStyle='#fff';ox.fillRect(0,0,o.width,o.height);ox.drawImage(cv,r.x,r.y,r.w,r.h,0,0,o.width,o.height);return o.toDataURL('image/jpeg',.9)}
+async function logoOrig(src){const cv=await logoRaw(src);return logoCut(cv,logoAuto(cv))}
+/* หน้าต่างปรับกรอบ: ลากในกรอบ = เลื่อน · ลากมุม/ขอบ = ขยาย-ย่อ */
+async function logoCrop(src){let cv;try{cv=await logoRaw(src)}catch(e){toast('อ่านรูปไม่ได้ ลองไฟล์ PNG หรือ JPG');return}
+  const W=cv.width,H=cv.height,raw=cv.toDataURL('image/jpeg',.85),c0=cfg();let r=c0.logoR===src&&c0.logoC?{x:c0.logoC[0]*W,y:c0.logoC[1]*H,w:c0.logoC[2]*W,h:c0.logoC[3]*H}:logoAuto(cv);
+  modal(`<h3 style="margin:0 0 4px">ปรับกรอบโลโก้</h3><small>ลากในกรอบเพื่อเลื่อน · ลากมุมหรือขอบเพื่อขยาย/ย่อ — ส่วนนอกกรอบจะถูกตัดทิ้ง</small>
+  <div style="text-align:center;margin:8px 0"><canvas id="lcC" style="touch-action:none;max-width:100%;border-radius:6px;cursor:move;background:#ccc"></canvas></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:6px"><button class="btn sm" id="lcA">ตัดขอบอัตโนมัติ</button><button class="btn sm" id="lcF">ใช้ทั้งรูป</button><button class="btn sm" id="lcS">กรอบจัตุรัส</button></div>
+  <div class="acts"><button class="btn" id="lcN">ยกเลิก</button><button class="btn pri" id="lcY">ใช้กรอบนี้</button></div>`,m=>{
+    const c=m.querySelector('#lcC'),dw=Math.min(560,(m.querySelector('.sheet').clientWidth||340)-24),sc=Math.min(dw/W,420/H),x=c.getContext('2d'),dpr=window.devicePixelRatio||1;
+    c.width=Math.round(W*sc*dpr);c.height=Math.round(H*sc*dpr);c.style.width=Math.round(W*sc)+'px';c.style.height=Math.round(H*sc)+'px';x.scale(dpr*sc,dpr*sc);
+    const MIN=Math.max(10,Math.min(W,H)*.05),fix=()=>{r.w=Math.max(MIN,Math.min(W,r.w));r.h=Math.max(MIN,Math.min(H,r.h));r.x=Math.max(0,Math.min(W-r.w,r.x));r.y=Math.max(0,Math.min(H-r.h,r.y))};
+    const draw=()=>{x.clearRect(0,0,W,H);x.drawImage(cv,0,0);x.fillStyle='rgba(0,0,0,.55)';x.beginPath();x.rect(0,0,W,H);x.rect(r.x,r.y,r.w,r.h);x.fill('evenodd');
+      x.strokeStyle='#ffcc00';x.lineWidth=3/sc;x.strokeRect(r.x,r.y,r.w,r.h);x.fillStyle='#ffcc00';const hs=14/sc;for(const [a,b] of [[r.x,r.y],[r.x+r.w,r.y],[r.x,r.y+r.h],[r.x+r.w,r.y+r.h]])x.fillRect(a-hs/2,b-hs/2,hs,hs)};
+    fix();draw();let drag=null;
+    const pos=e=>{const b=c.getBoundingClientRect();return[(e.clientX-b.left)/sc,(e.clientY-b.top)/sc]};
+    c.addEventListener('pointerdown',e=>{const [px,py]=pos(e),g=22/sc,L=Math.abs(px-r.x)<g,R=Math.abs(px-r.x-r.w)<g,T=Math.abs(py-r.y)<g,B=Math.abs(py-r.y-r.h)<g,inX=px>r.x-g&&px<r.x+r.w+g,inY=py>r.y-g&&py<r.y+r.h+g;
+      let md={L:L&&inY,R:R&&!L&&inY,T:T&&inX,B:B&&!T&&inX};if(!md.L&&!md.R&&!md.T&&!md.B){if(px>r.x&&px<r.x+r.w&&py>r.y&&py<r.y+r.h)md='move';else return}
+      drag={md,px,py,r0:{...r}};c.setPointerCapture(e.pointerId);e.preventDefault()});
+    c.addEventListener('pointermove',e=>{if(!drag)return;const [px,py]=pos(e),dx=px-drag.px,dy=py-drag.py,o=drag.r0,md=drag.md;
+      if(md==='move'){r.x=o.x+dx;r.y=o.y+dy;r.w=o.w;r.h=o.h}
+      else{let x1=o.x,y1=o.y,x2=o.x+o.w,y2=o.y+o.h;if(md.L)x1=Math.min(x2-MIN,Math.max(0,o.x+dx));if(md.R)x2=Math.max(x1+MIN,Math.min(W,x2+dx));if(md.T)y1=Math.min(y2-MIN,Math.max(0,o.y+dy));if(md.B)y2=Math.max(y1+MIN,Math.min(H,y2+dy));r={x:x1,y:y1,w:x2-x1,h:y2-y1}}
+      fix();draw()});
+    const up=()=>{drag=null};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+    m.querySelector('#lcA').onclick=()=>{r=logoAuto(cv);fix();draw()};m.querySelector('#lcF').onclick=()=>{r={x:0,y:0,w:W,h:H};draw()};
+    m.querySelector('#lcS').onclick=()=>{const s=Math.min(W,H,Math.max(r.w,r.h)),cx=r.x+r.w/2,cy=r.y+r.h/2;r={x:cx-s/2,y:cy-s/2,w:s,h:s};fix();draw()};
+    m.querySelector('#lcN').onclick=()=>close();
+    m.querySelector('#lcY').onclick=async()=>{const rr={x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.w),h:Math.round(r.h)},o=logoCut(cv,rr);close();
+      await setLogo(o,logoMode(cfg()),{logoR:raw,logoC:[r.x/W,r.y/H,r.w/W,r.h/H]})}})}
 /* แปลงสำหรับเครื่องพิมพ์ใบเสร็จ: mode 'bw' ขาวดำคมชัด (หาจุดตัดอัตโนมัติ) / 'dither' ไล่เฉดด้วยจุด / 'gray' เทา */
 async function makeLogo(src,mode){const im=await loadImg(src),k=Math.min(1,576/im.naturalWidth,420/im.naturalHeight),W=Math.max(1,Math.round(im.naturalWidth*k)),H=Math.max(1,Math.round(im.naturalHeight*k)),cv=document.createElement('canvas');cv.width=W;cv.height=H;
   const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H),p=d.data,n=W*H,L=new Float32Array(n);
@@ -1163,13 +1194,13 @@ async function makeLogo(src,mode){const im=await loadImg(src),k=Math.min(1,576/i
   for(let i=0;i<n;i++)p[i*4+3]=255;x.putImageData(d,0,0);let out=cv.toDataURL('image/png');if(out.length>150000)out=cv.toDataURL('image/jpeg',.85);return out}
 const logoMode=c=>c.logoMode||(c.logoBW===false?'gray':'bw');
 const logoMax=()=>(+cfg().paper===58?48:72);
-async function setLogo(src,mode){try{const c0=cfg(),o=src.startsWith('data:image/jpeg')&&c0.logoO===src?src:await logoOrig(src),logo=await makeLogo(o,mode);
-  put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{logo,logoO:o,logoMode:mode,logoW:Math.min(logoMax(),+c0.logoW||40)}));toast('ใส่โลโก้แล้ว — ปรับขนาดได้ แล้วกดทดสอบพิมพ์เพื่อดู')}
+async function setLogo(src,mode,ext){try{const c0=cfg(),o=ext||(src.startsWith('data:image/jpeg')&&c0.logoO===src)?src:await logoOrig(src),logo=await makeLogo(o,mode);
+  put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{logo,logoO:o,logoMode:mode,logoW:Math.min(logoMax(),+c0.logoW||40)},ext||{}));toast('ใส่โลโก้แล้ว — ปรับขนาดได้ แล้วกดทดสอบพิมพ์เพื่อดู')}
   catch(e){toast('อ่านรูปไม่ได้ ลองไฟล์ PNG หรือ JPG')}}
 let logoSrc='';
 document.addEventListener('input',e=>{if(e.target.id==='lgW'){const v=+e.target.value,pv=$('#lgPv'),lb=$('#lgV');if(pv)pv.style.width=v+'mm';if(lb)lb.textContent=v+' มม.'}});
 document.addEventListener('change',e=>{
-  if(e.target.id==='lgF'){const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>15e6){toast('ไฟล์ใหญ่เกินไป');return}const rd=new FileReader();rd.onload=()=>{logoSrc=rd.result;setLogo(logoSrc,logoMode(cfg()))};rd.readAsDataURL(f);return}
+  if(e.target.id==='lgF'){const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>15e6){toast('ไฟล์ใหญ่เกินไป');return}const rd=new FileReader();rd.onload=()=>{logoSrc=rd.result;logoCrop(logoSrc)};rd.readAsDataURL(f);return}
   if(e.target.id==='lgM'){const c=cfg(),src=c.logoO||logoSrc;if(src)setLogo(src,e.target.value);else toast('อัปโหลดโลโก้ใหม่อีกครั้ง เพื่อเปลี่ยนแบบ');return}
   if(e.target.id==='lgW'){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{logoW:+e.target.value}));return}
   if(e.target.id==='rF'||e.target.id==='rT'){S.rep[e.target.id==='rF'?'from':'to']=e.target.value;S.pend=false;render()}
