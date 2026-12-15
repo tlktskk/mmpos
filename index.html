@@ -113,6 +113,19 @@ nav .badge{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;fon
 .tk li{padding:10px 8px;border-bottom:1px dashed var(--line);cursor:pointer;font-size:19px;display:flex;gap:10px}
 .tk li b{min-width:2ch}.tk li small{display:block;color:var(--acc);font-size:15px}
 .tk li.dn{opacity:.4;text-decoration:line-through}
+.tk.cook{border-top-color:var(--blue,#1f6feb)}.tk.cook.late{border-top-color:var(--acc)}
+.tk .tg{display:inline-block;margin:0 14px 4px;padding:0 10px;border-radius:99px;font-size:14px;font-weight:700;background:#e8f0fe;color:#1f6feb}
+.tk .kb{padding:0 12px 12px;display:grid;grid-template-columns:auto 1fr;gap:8px}.tk .kb.one{grid-template-columns:1fr}
+.ksum{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ksum span{background:var(--pan);border:1px solid var(--line);border-radius:99px;padding:4px 14px;font-size:18px}.ksum b{color:var(--acc)}
+.rban{display:block;width:100%;text-align:left;border:0;background:#17824a;color:#fff;font:inherit;font-size:18px;font-weight:700;padding:12px 16px;cursor:pointer;margin-bottom:2px}
+.mbtn.so{filter:grayscale(1);opacity:.55}.mbtn.so small{color:var(--acc)!important;font-weight:700}
+.solist{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:60vh;overflow:auto}
+.solist button{min-height:56px;border-radius:12px;border:1px solid var(--line);background:var(--pan);font:inherit;font-size:17px;cursor:pointer;text-align:left;padding:8px 12px}
+.solist button.on{background:#fde8e5;border-color:var(--acc);color:var(--acc);font-weight:700}
+body.kds header .shops,body.kds header .sync span{display:none}
+body.kds .tk h3{font-size:28px}body.kds .tk li{font-size:25px;padding:14px 8px}body.kds .tk li small{font-size:19px}
+body.kds .tk .btn{min-height:64px;font-size:20px}body.kds .kgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+body.kds #nav button{font-size:17px}
 table{border-collapse:collapse;width:100%}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:500}
 tr.low td{background:var(--low)}
 .card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px}
@@ -253,7 +266,7 @@ async function push(){
   if(again){again=false;push()}
 }
 setInterval(()=>{if(S.sb&&(S.cs==='off'||S.dirty.size))push()},15000);
-function remote(){stationRun();ooAlert();const k=kCount();if(S.view==='kitchen'&&S.lastK>=0&&k>S.lastK)beep();soft()}
+function remote(){stationRun();ooAlert();readyAlert();const k=kCount();if(S.view==='kitchen'&&S.lastK>=0&&k>S.lastK){beep();if(KDS())setTimeout(()=>sayTH('มีออเดอร์ใหม่'),1400)}soft()}
 window.addEventListener('storage',e=>{if(e.key!=='rpos_docs'||!e.newValue)return;try{const r=JSON.parse(e.newValue);let ch=false;for(const id in r)ch=merge(r[id])||ch;if(ch)remote()}catch(_){}});
 
 /* ---------- ตัวช่วยหน้าจอ ---------- */
@@ -358,6 +371,19 @@ function printCheck(b){
 function printKitchen(b,items){printHTML(`<div class="c big">ครัว · ${esc(tLabel(b.table))}</div><div class="c">${dt(Date.now())}</div>${custSlip(b,1)}<div class="hr"></div>${items.map(i=>`<div class="k"><b>${i.qty} ×</b> ${esc(i.name)}${i.note?`<div>  → ${esc(i.note)}</div>`:''}</div>`).join('')}<div class="hr"></div>`)}
 
 /* ---------- ส่วนหัว ---------- */
+const KDS=()=>{try{return localStorage.rpos_kds==='1'}catch(e){return false}};
+(()=>{const q=new URLSearchParams(location.search).get('kds');if(q==='1'||q==='0'){try{localStorage.rpos_kds=q}catch(e){}history.replaceState(null,'',location.pathname)}})();
+const dayKey=()=>new Date().toLocaleDateString('sv-SE');
+const isSO=m=>!!m&&m.soldOut===dayKey();
+let wl=null;async function wakeOn(){try{if(KDS()&&navigator.wakeLock&&!wl&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wakeOn()});
+/* ออเดอร์ออนไลน์ที่ผูกกับบิลนี้ → อัปเดตสถานะครัวให้ลูกค้า/ไรเดอร์เห็น */
+function kstSet(b,st){list('oorder').filter(o=>o.bill===b.id&&o.status==='accepted'&&o.kst!==st&&!(st==='cook'&&o.kst==='ready')).forEach(o=>{o.kst=st;o.kAt=Date.now();put(o)})}
+/* แจ้งหน้าร้านเมื่อครัวกด "พร้อม" */
+let rSeen=null;const rAck=()=>{try{return JSON.parse(localStorage.rpos_rack||'{}')}catch(e){return{}}};
+function readyList(){const a=rAck(),t=Date.now()-1800000;return list('bill').filter(b=>b.ready&&b.ready.at>t&&!a[b.id+':'+b.ready.at])}
+function readyAlert(){if(KDS())return;const L=readyList(),k=L.map(b=>b.id+':'+b.ready.at);
+  if(rSeen){const nw=L.filter((b,i)=>!rSeen.has(k[i]));if(nw.length){beep();setTimeout(()=>sayTH('อาหารพร้อม '+nw.map(b=>tLabel(b.table)).join(' ')),1400)}}rSeen=new Set(k)}
 function kCount(){return Object.values(S.docs).filter(d=>d.kind==='bill'&&d.shop===S.shop&&!d._del&&d.status!=='void').reduce((a,b)=>a+b.items.filter(i=>i.status==='sent').length,0)}
 function top(){
   $('#shops').innerHTML=`<button class="on" data-act="tab" data-v="settings" title="แก้ชื่อร้านที่ ตั้งค่า">${esc(cfg().name)}</button>`;
@@ -366,6 +392,7 @@ function top(){
   const m={local:['','เก็บในเครื่องนี้'],busy:['busy','กำลังซิงก์…'],online:['online','ออนไลน์ · ซิงก์ทุกเครื่อง'],login:['err','ยังไม่ล็อกอินคลาวด์'],off:['err','ออฟไลน์ · รอส่ง '+S.dirty.size+' รายการ'],err:['err','เชื่อมคลาวด์ไม่ได้']}[S.cs];
   const el=$('#sync');el.className='sync '+m[0];el.lastElementChild.textContent=m[1];
   if(cfg().pinH&&S.unlocked)$('#nav').insertAdjacentHTML('beforeend','<button data-act="lock" style="margin-left:auto">ล็อกหน้าผู้จัดการ</button>');
+  if(KDS())$('#nav').innerHTML=`<button class="on">🍳 จอครัว${k?`<span class="badge">${k}</span>`:''}</button><button data-act="kso">🚫 เมนูหมด</button><button data-act="kfs">⛶ เต็มจอ</button><button data-act="beeptest">🔊 ทดสอบเสียง</button><button data-act="kdsx" style="margin-left:auto">ออกจากโหมดจอครัว</button>`;
 }
 
 /* ---------- หน้าโต๊ะ ---------- */
@@ -410,16 +437,19 @@ function vOnline(){
   const c=cfg(),day=Date.now()-86400000,all=list('oorder'),nw=all.filter(o=>o.status==='new').sort((a,b)=>a.at-b.at);
   const act=all.filter(o=>['accepted','ready','delivering'].includes(o.status)).sort((a,b)=>a.at-b.at);
   const old=all.filter(o=>['done','rejected'].includes(o.status)&&o.at>day).sort((a,b)=>b.at-a.at).slice(0,20);
-  const card=o=>{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);return `<div class="oo ${o.status==='new'?'new':''}"><h3><span>${o.type==='table'?'โต๊ะ '+esc(o.table):esc(OTYPE[o.type])+' · '+esc(o.name)}</span><small class="muted" style="font-size:14px">#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)} · ${mins(o.at)}</small></h3>
+  const card=o=>ooCard(o);
+  return vOnline2(c,nw,act,old,card)}
+function ooCard(o,kd){{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);return `<div class="oo ${o.status==='new'?'new':''}"><h3><span>${o.type==='table'?'โต๊ะ '+esc(o.table):esc(OTYPE[o.type])+' · '+esc(o.name)}</span><small class="muted" style="font-size:14px">#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)} · ${mins(o.at)}</small></h3>
   ${o.type!=='table'?`<div class="cbox">${esc(o.phone)} <a href="tel:${esc(o.phone)}">โทร</a>${o.time?`<br>${o.type==='dine'?'<b>มาถึง: '+esc(o.time)+'</b>'+(o.pax?' · '+o.pax+' คน':''):'มารับ: '+esc(o.time)}`:''}${o.addr?`<br>ส่ง: ${esc(o.addr)}`:''}${o.map?` <a href="${esc(o.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}</div>`:''}
   <ul>${L.map(l=>`<li${l.miss?' style="color:var(--acc)"':''}><b>${l.q} ×</b> ${esc(l.name)}${l.n?` <i class="muted">(${esc(l.n)})</i>`:''}</li>`).join('')}</ul>
   ${o.note?`<div><b>ฝากบอก:</b> ${esc(o.note)}</div>`:''}${o.type==='deliv'&&(o.rout||o.rdone)?`<div style="color:var(--ok);font-weight:700">🛵 ${o.rdone?'ไรเดอร์ส่งแล้ว '+hm(o.rdone)+' · '+(o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด')+(o.billNo?' · ปิดบิล '+o.billNo:''):'ไรเดอร์ออกไปส่งแล้ว '+hm(o.rout)}</div>`:''}<div><b>รวม ฿${fm(tot)}</b> ${o.why?`<span style="color:var(--acc)">· ${esc(o.why)}</span>`:''}</div>
   <div class="acts">${o.status==='new'?`<button class="btn ok" data-act="ooacc" data-v="${o.id}">${o.type==='dine'?'รับจอง (ยังไม่ส่งครัว)':'รับออเดอร์ + ส่งครัว'}</button><button class="btn danger" data-act="oorej" data-v="${o.id}">ปฏิเสธ</button>`:''}
-  ${o.status==='accepted'&&o.type==='pick'?`<button class="btn pri" data-act="oost" data-v="${o.id}|ready">แจ้งลูกค้า: พร้อมให้มารับ</button>`:''}
+  ${!kd&&o.status==='accepted'&&o.type==='pick'?`<button class="btn pri" data-act="oost" data-v="${o.id}|ready">แจ้งลูกค้า: พร้อมให้มารับ</button>`:''}
   ${o.status==='accepted'&&o.type==='dine'&&o.bill&&S.docs[o.bill]&&S.docs[o.bill].items.some(i=>i.status==='new')?`<button class="btn pri" data-act="oocook" data-v="${o.id}">ลูกค้าใกล้มาถึง — ส่งครัว</button>`:''}
-  ${o.status==='accepted'&&o.type==='deliv'?`<button class="btn pri" data-act="oost" data-v="${o.id}|delivering">แจ้งลูกค้า: กำลังไปส่ง</button>`:''}
-  ${o.bill&&S.docs[o.bill]&&S.docs[o.bill].status==='open'?`<button class="btn" data-act="bill" data-v="${o.bill}">เปิดบิล / เก็บเงิน</button>`:''}
-  ${['accepted','ready','delivering'].includes(o.status)?`<button class="btn" data-act="oost" data-v="${o.id}|done">เสร็จแล้ว</button>`:''}</div></div>`};
+  ${!kd&&o.status==='accepted'&&o.type==='deliv'?`<button class="btn pri" data-act="oost" data-v="${o.id}|delivering">แจ้งลูกค้า: กำลังไปส่ง</button>`:''}
+  ${!kd&&o.bill&&S.docs[o.bill]&&S.docs[o.bill].status==='open'?`<button class="btn" data-act="bill" data-v="${o.bill}">เปิดบิล / เก็บเงิน</button>`:''}
+  ${!kd&&['accepted','ready','delivering'].includes(o.status)?`<button class="btn" data-act="oost" data-v="${o.id}|done">เสร็จแล้ว</button>`:''}</div></div>`}}
+function vOnline2(c,nw,act,old,card){
   return `<section class="band"><div class="row"><h1>ออเดอร์ออนไลน์</h1><span class="muted">${c.online?'<b style="color:var(--ok)">เปิดรับอยู่</b>':'<b style="color:var(--acc)">ปิดรับอยู่</b> — ลูกค้าสั่งไม่ได้'}</span><span class="sp"></span>
   <button class="btn ${c.online?'danger':'ok'}" data-act="ootoggle">${c.online?'ปิดรับออเดอร์':'เปิดรับออเดอร์'}</button><button class="btn" data-act="beeptest">ทดสอบเสียง</button><button class="btn" data-act="tab" data-v="settings">ลิงก์ / QR สั่งอาหาร</button></div>
   <h2 style="margin-top:18px">รอรับ (${nw.length})</h2><div class="kgrid" style="margin-top:8px">${nw.map(card).join('')||'<p class="muted">ยังไม่มีออเดอร์ใหม่ — มีเข้ามาจะมีเสียงเตือนทุกเครื่อง</p>'}</div>
@@ -630,7 +660,7 @@ function menuGrid(){
   const q=S.q.trim().toLowerCase();
   const ms=list('menu').filter(m=>m.active!==false&&(!S.cat||(m.cat||'อื่นๆ')===S.cat)&&(!q||m.name.toLowerCase().includes(q)));
   const PAL=['#F5873A','#4CC274','#F45D5D','#A57EEB','#3FB1E5','#E8BA30','#9BCC45','#EE7FB0','#2EC4B6','#FF9F68'],allc=[...new Set(list('menu').map(x=>x.cat||'อื่นๆ'))].sort((a,b)=>a.localeCompare(b,'th'));
-  return ms.length?ms.map(m=>`<button class="mbtn${m.img?' im':''}" style="background:${m.img?`linear-gradient(rgba(0,0,0,0) 35%,rgba(0,0,0,.75)),url('${esc(m.img)}')`:PAL[allc.indexOf(m.cat||'อื่นๆ')%PAL.length]}" data-act="add" data-v="${m.id}"><span>${esc(m.name)}</span>${outOf(m)?'<small>วัตถุดิบไม่พอ</small>':''}${(m.groups||[]).length?'<small style="color:var(--mute)">มีตัวเลือก</small>':''}<b>${(m.groups||[]).length?'เริ่ม ':''}฿${fm(m.price)}</b></button>`).join(''):'<div class="empty">ไม่พบเมนู</div>';
+  return ms.length?ms.map(m=>`<button class="mbtn${m.img?' im':''}${isSO(m)?' so':''}" style="background:${m.img?`linear-gradient(rgba(0,0,0,0) 35%,rgba(0,0,0,.75)),url('${esc(m.img)}')`:PAL[allc.indexOf(m.cat||'อื่นๆ')%PAL.length]}" data-act="add" data-v="${m.id}"><span>${esc(m.name)}</span>${isSO(m)?'<small>หมดวันนี้</small>':''}${outOf(m)?'<small>วัตถุดิบไม่พอ</small>':''}${(m.groups||[]).length?'<small style="color:var(--mute)">มีตัวเลือก</small>':''}<b>${(m.groups||[]).length?'เริ่ม ':''}฿${fm(m.price)}</b></button>`).join(''):'<div class="empty">ไม่พบเมนู</div>';
 }
 function vBill(){
   const b=S.docs[S.bill];if(!b||b._del||b.status!=='open'){S.view='tables';return vTables()}
@@ -748,14 +778,27 @@ function applyStock(b,sign){
 
 /* ---------- จอครัว ---------- */
 function vKitchen(){
-  const day=Date.now()-86400000;
+  const day=Date.now()-86400000,kd=KDS();
   const bs=list('bill').filter(b=>b.status!=='void'&&(b.status==='open'||b.paidAt>day)&&b.items.some(i=>i.status==='sent'))
     .map(b=>({b,t:Math.min(...b.items.filter(i=>i.status==='sent').map(i=>i.sentAt||b.openedAt))})).sort((a,c)=>a.t-c.t);
-  return `<section class="band"><div class="row"><h1>จอครัว</h1><span class="muted">${kCount()} รายการรอทำ · แตะรายการเมื่อเสร็จ</span><span class="sp"></span><button class="btn" data-act="beeptest">ทดสอบเสียงเตือน</button></div>
-  ${bs.length?`<div class="kgrid">${bs.map(({b,t})=>`<div class="tk ${Date.now()-t>900000?'late':''}"><h3><span>${esc(tLabel(b.table))}</span><small class="muted" style="font-size:15px">${mins(t)}</small></h3>${b.cust&&(b.cust.time||b.cust.note)?`<div style="padding:0 14px;color:var(--acc);font-weight:500">${esc([b.cust.time&&(b.cust.type==='dine'?'มาถึง '+b.cust.time+(b.cust.pax?' · '+b.cust.pax+' คน':''):'รับ '+b.cust.time),b.cust.note].filter(Boolean).join(' · '))}</div>`:''}<ul>
+  const sum={};bs.forEach(({b})=>b.items.forEach(i=>{if(i.status==='sent')sum[i.name]=(sum[i.name]||0)+i.qty}));
+  const so=list('menu').filter(isSO);
+  const oo=list('oorder').filter(o=>o.status==='new'||(o.status==='accepted'&&o.type==='dine'&&o.bill&&S.docs[o.bill]&&S.docs[o.bill].status==='open'&&S.docs[o.bill].items.some(i=>i.status==='new'))).sort((a,b)=>a.at-b.at);
+  const rl=t=>({deliv:'พร้อมส่ง',pick:'พร้อมให้ลูกค้ารับ'}[t]||'พร้อมเสิร์ฟ');
+  return `<section class="band"><div class="row"><h1>จอครัว</h1><span class="muted">${kCount()} รายการรอทำ · กด "เริ่มทำ" แล้ว "พร้อม…" เมื่อเสร็จ (แตะรายการ = เสร็จทีละอย่าง)</span><span class="sp"></span>${kd?'':'<button class="btn" data-act="kso">🚫 เมนูหมด</button><button class="btn" data-act="beeptest">ทดสอบเสียงเตือน</button>'}</div>
+  ${Object.keys(sum).length>1?`<div class="ksum"><span class="muted" style="border:0;background:none;padding-left:0">รวมที่ต้องทำ:</span>${Object.entries(sum).sort((a,c)=>c[1]-a[1]).map(([n,q])=>`<span><b>${q}×</b> ${esc(n)}</span>`).join('')}</div>`:''}
+  ${oo.length?`<h2 style="margin:16px 0 0">🔔 ออเดอร์ออนไลน์ รอรับ (${oo.length})</h2><div class="kgrid" style="margin-top:8px">${oo.map(o=>ooCard(o,1)).join('')}</div><h2 style="margin:20px 0 0">ต้องทำ</h2>`:''}
+  ${so.length?`<p style="color:var(--acc);margin:10px 0 0">หมดวันนี้: ${so.map(m=>esc(m.name)).join(', ')}</p>`:''}
+  ${bs.length?`<div class="kgrid">${bs.map(({b,t})=>{const sent=b.items.filter(i=>i.status==='sent'),cooking=sent.every(i=>i.cookAt),nst=sent.filter(i=>!i.cookAt).length,ty=b.cust&&b.cust.type;
+  return `<div class="tk ${cooking?'cook':''} ${Date.now()-t>900000?'late':''}"><h3><span>${esc(tLabel(b.table))}</span><small class="muted" style="font-size:15px">${mins(t)}</small></h3>${cooking?'<span class="tg">🍳 กำลังทำ</span>':''}${b.cust&&(b.cust.time||b.cust.note)?`<div style="padding:0 14px;color:var(--acc);font-weight:500">${esc([b.cust.time&&(b.cust.type==='dine'?'มาถึง '+b.cust.time+(b.cust.pax?' · '+b.cust.pax+' คน':''):'รับ '+b.cust.time),b.cust.note].filter(Boolean).join(' · '))}</div>`:''}<ul>
   ${b.items.map((i,x)=>i.status==='sent'||(i.status==='done'&&i.kitchen&&i.doneAt>Date.now()-120000)?`<li class="${i.status==='done'?'dn':''}" data-act="kdone" data-v="${b.id}|${x}"><b>${i.qty}</b><div>${esc(i.name)}${i.note?`<small>${esc(i.note)}</small>`:''}</div></li>`:'').join('')}</ul>
-  <div style="padding:0 12px 12px;display:grid;grid-template-columns:auto 1fr;gap:8px"><button class="btn" data-act="kprintb" data-v="${b.id}">พิมพ์</button><button class="btn ok" data-act="kall" data-v="${b.id}">เสร็จทั้งโต๊ะ</button></div></div>`).join('')}</div>`:'<div class="empty"><h2>ไม่มีออเดอร์ค้าง</h2>รายการที่กด "ส่งครัว" จะขึ้นที่นี่ทันที</div>'}</section>`;
+  <div class="kb ${kd?'one':''}">${kd?'':`<button class="btn" data-act="kprintb" data-v="${b.id}">พิมพ์</button>`}${cooking?`<button class="btn ok" data-act="kready" data-v="${b.id}">✅ ${rl(ty)}</button>`:`<button class="btn pri" data-act="kstart" data-v="${b.id}">🍳 เริ่มทำ${nst<sent.length?' (เพิ่ม '+nst+')':''}</button>`}</div></div>`}).join('')}</div>`:'<div class="empty"><h2>ไม่มีออเดอร์ค้าง</h2>รายการที่กด "ส่งครัว" และออเดอร์ออนไลน์ที่กดรับแล้ว จะขึ้นที่นี่ทันที</div>'}</section>`;
 }
+function soModal(){const ms=list('menu').filter(m=>m.active!==false).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'','th')||a.name.localeCompare(b.name,'th'));
+  const body=()=>`<h2>เมนูหมดวันนี้</h2><p class="muted" style="margin-top:0">แตะเพื่อปิด/เปิดเมนู — เมนูที่ปิดจะหายจากหน้าสั่งออนไลน์ และหน้าขายจะกดไม่ได้ · พรุ่งนี้เปิดกลับเอง</p>
+  <div class="solist">${ms.map(m=>`<button class="${isSO(m)?'on':''}" data-so="${m.id}">${isSO(m)?'🚫 ':''}${esc(m.name)}</button>`).join('')||'<p class="muted">ยังไม่มีเมนู</p>'}</div><div class="acts"><button class="btn pri" id="soX">เสร็จ</button></div>`;
+  const mount=m=>{m.querySelector('#soX').onclick=close;m.querySelectorAll('[data-so]').forEach(b=>b.onclick=()=>{const x=S.docs[b.dataset.so];if(!x)return;x.soldOut=isSO(x)?'':dayKey();put(x);modal(body(),mount)})};
+  modal(body(),mount)}
 
 /* ---------- เมนู ---------- */
 function vMenu(){
@@ -1030,6 +1073,8 @@ function vSettings(){setTimeout(hlpStatus,0);
   <p style="word-break:break-all"><a href="${esc(ORDER_URL())}" target="_blank" rel="noopener">${esc(ORDER_URL())}</a></p>
   <div class="acts"><button class="btn" data-act="oocopy">คัดลอกลิงก์</button><button class="btn" data-act="ooqr">พิมพ์ QR ทุกโต๊ะ</button><button class="btn pri" data-act="oosave">บันทึก</button></div>
   <details style="margin-top:10px"><summary class="muted">ติดตั้งครั้งแรก (ทำครั้งเดียว)</summary><p class="muted">Supabase → SQL Editor → วางโค้ดนี้ → Run</p><button class="btn" data-act="oosql">คัดลอก SQL สั่งออนไลน์</button></details></div>
+  <div class="card"><h2>จอครัว (แท็บเล็ต)</h2><p class="muted" style="margin-top:0">เปิดลิงก์นี้ในแท็บเล็ตที่ครัว แล้วล็อกอินด้วยบัญชีพนักงาน — เครื่องนั้นจะเปิดมาเป็นจอครัวทุกครั้ง ตัวใหญ่ จอไม่ดับ ไม่เห็นยอดเงิน · ถ้าไม่อยากปริ้นใบครัว ให้เอาติ๊ก "พิมพ์ใบสั่งเข้าครัว" ด้านบนออก</p>
+  <p style="word-break:break-all"><b>${esc(location.origin+location.pathname)}?kds=1</b></p><div class="acts"><button class="btn" data-act="kdscopy">คัดลอกลิงก์</button><button class="btn pri" data-act="kdson">ใช้เครื่องนี้เป็นจอครัว</button></div></div>
   <div class="card"><h2>ลิงก์ไรเดอร์</h2>
   <p class="muted" style="margin-top:0">ส่งลิงก์นี้ให้ไรเดอร์เปิดในมือถือ จะเห็นเฉพาะออเดอร์ส่งที่ร้านกดรับแล้ว (ชื่อ เบอร์ ที่อยู่ หมุด รายการ ยอดเก็บเงิน) กด "ออกไปส่ง" และ "ส่งถึงแล้ว" ได้ ลูกค้าเห็นสถานะตาม และนับเที่ยวที่ส่งวันนี้ให้ ไม่ต้องมีรหัสผ่าน — อย่าแชร์ลิงก์ให้คนอื่น ถ้าหลุดกด "เปลี่ยนลิงก์"</p>
   ${c.rkey?`<p style="word-break:break-all"><a href="${esc(RIDER_URL())}" target="_blank" rel="noopener">${esc(RIDER_URL())}</a></p><div class="acts"><button class="btn pri" data-act="rcopy">คัดลอกลิงก์ไรเดอร์</button><button class="btn danger" data-act="rnew">เปลี่ยนลิงก์ (ลิงก์เก่าใช้ไม่ได้)</button></div>`:'<div class="acts"><button class="btn pri" data-act="rnew">สร้างลิงก์ไรเดอร์</button></div>'}</div>
@@ -1058,9 +1103,10 @@ function render(){
   <div class="acts"><button class="btn pri" style="flex:1" data-act="login">เข้าสู่ระบบ</button></div></div></section>`;return}
   const fresh=!S.docs['cfg_'+S.shop]&&!list('menu').length&&!list('bill').length;
   if(fresh&&S.cs!=='busy'){$('#nav').innerHTML='';$('#main').innerHTML=vWelcome();return}
+  document.body.classList.toggle('kds',KDS());if(KDS()){S.view='kitchen';wakeOn()}
   const v={online:vOnline,sell:vSell,tables:vTables,bill:vBill,kitchen:vKitchen,menu:vMenu,stock:vStock,report:vReport,settings:vSettings}[S.view]||vTables;
   const y=window.scrollY,bl=document.querySelector('.blist'),by=bl?bl.scrollTop:0;
-  const on=ooNew().length;if(lastO<0&&S.cs!=='busy')lastO=on;$('#main').innerHTML=(on&&S.view!=='online'?`<button class="oban" data-act="tab" data-v="online">🔔 ออเดอร์ออนไลน์ใหม่ ${on} รายการ — แตะเพื่อรับออเดอร์</button>`:'')+v();
+  const on=ooNew().length;if(lastO<0&&S.cs!=='busy')lastO=on;const rl=KDS()?[]:readyList();$('#main').innerHTML=rl.map(b=>`<button class="rban" data-act="rack" data-v="${b.id}">🔔 ครัว: ${esc(tLabel(b.table))} อาหารพร้อม${b.cust&&b.cust.type==='deliv'?'ส่ง':b.cust&&b.cust.type==='pick'?'ให้ลูกค้ารับ':'เสิร์ฟ'} (${mins(b.ready.at)}) — แตะเมื่อยกแล้ว</button>`).join('')+(on&&S.view!=='online'&&!KDS()?`<button class="oban" data-act="tab" data-v="online">🔔 ออเดอร์ออนไลน์ใหม่ ${on} รายการ — แตะเพื่อรับออเดอร์</button>`:'')+v();
   if(S.view==='kitchen')S.lastK=kCount();
   window.scrollTo(0,y);const nb=document.querySelector('.blist');if(nb)nb.scrollTop=by;
 }
@@ -1081,7 +1127,7 @@ const A={
   back(){leaveBill();S.view='tables';render()},
   cat(v){S.cat=v;render()},
   mcat(v){S.mcat=v;render()},
-  add(v){const m=S.docs[v];if(m&&(m.groups||[]).some(g=>g.opts&&g.opts.length))optModal(m);else addItem(m)},
+  add(v){const m=S.docs[v];if(isSO(m)){toast('เมนูนี้หมดวันนี้ (เปิดได้ที่ จอครัว → เมนูหมด)');return}if(m&&(m.groups||[]).some(g=>g.opts&&g.opts.length))optModal(m);else addItem(m)},
   inc(x){const b=S.docs[S.bill],i=b.items[+x];if(i.status==='new')i.qty++;else b.items.push(Object.assign({},i,{k:uid(),qty:1,status:'new',sentAt:null,doneAt:null}));put(b)},
   async dec(x){const b=S.docs[S.bill],i=b.items[+x];if(i.status!=='new'&&!await ask('ลด "'+i.name+'" ที่ส่งครัวแล้ว 1 ที่?','ลดรายการ'))return;i.qty--;if(i.qty<=0)b.items.splice(+x,1);put(b)},
   note(x){noteModal(+x)},
@@ -1108,6 +1154,14 @@ const A={
   pay(){needT(payModal)},
   async cancelbill(){const b=S.docs[S.bill];if(!b.items.length||await ask('ยกเลิกบิล'+(b.table?'โต๊ะ '+b.table:'นี้')+' ทั้งบิล?','ยกเลิกบิล')){del(b);if(S.view==='sell')nextOrder();else{S.view='tables';render()}}},
   kdone(v){const[id,x]=v.split('|'),b=S.docs[id],i=b&&b.items[+x];if(!i)return;if(i.status==='sent'){i.status='done';i.doneAt=Date.now()}else{i.status='sent'}put(b)},
+  kstart(id){const b=S.docs[id],n=Date.now();if(!b)return;b.items.forEach(i=>{if(i.status==='sent'&&!i.cookAt)i.cookAt=n});put(b);kstSet(b,'cook')},
+  kready(id){const b=S.docs[id],n=Date.now();if(!b)return;b.items.forEach(i=>{if(i.status==='sent'){i.status='done';i.doneAt=n}});b.ready={at:n};put(b);kstSet(b,'ready');toast('แจ้งหน้าร้านแล้ว: '+tLabel(b.table))},
+  rack(id){const b=S.docs[id];if(!b||!b.ready)return;const a=rAck(),t=Date.now()-86400000;for(const k in a)if(a[k]<t)delete a[k];a[id+':'+b.ready.at]=Date.now();try{localStorage.rpos_rack=JSON.stringify(a)}catch(e){}render()},
+  kso(){soModal()},
+  kfs(){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}},
+  async kdsx(){const go=()=>{try{localStorage.rpos_kds='0'}catch(e){}S.view='tables';render()};if(cfg().pinH)pinModal(go);else if(await ask('ออกจากโหมดจอครัว? เครื่องนี้จะกลับไปเป็นหน้าขายปกติ','ออก'))go()},
+  kdson(){try{localStorage.rpos_kds='1'}catch(e){}render();toast('เครื่องนี้เป็นจอครัวแล้ว')},
+  kdscopy(){const u=location.origin+location.pathname+'?kds=1';try{navigator.clipboard.writeText(u);toast('คัดลอกลิงก์แล้ว')}catch(e){toast(u)}},
   kall(id){const b=S.docs[id],n=Date.now();b.items.forEach(i=>{if(i.status==='sent'){i.status='done';i.doneAt=n}});put(b)},
   beeptest(){ooBeep()},
   menuedit(v){menuModal(v)},

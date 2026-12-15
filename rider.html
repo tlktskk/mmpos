@@ -50,7 +50,7 @@ const hm=t=>new Date(+t).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-di
 const K=new URLSearchParams(location.search).get('k')||'';
 async function rpc(fn,body){const r=await fetch(CLOUD.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CLOUD.key,Authorization:'Bearer '+CLOUD.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
   const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}if(!r.ok)throw new Error((j&&j.message)||'net');return j}
-let D={orders:[]},seen=null,busy=false,ac;
+let D={orders:[]},seen=null,rseen=null,busy=false,ac;
 function beep(){try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume();const t0=ac.currentTime+.02;[[1046,0],[1568,.2],[1046,.5],[1568,.7]].forEach(([f,t])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,t0+t);g.gain.exponentialRampToValueAtTime(.8,t0+t+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+t+.17);o.connect(g).connect(ac.destination);o.start(t0+t);o.stop(t0+t+.18)})}catch(e){}if(navigator.vibrate)navigator.vibrate([300,150,300])}
 document.addEventListener('pointerdown',()=>{try{ac=ac||new AudioContext();ac.resume()}catch(e){}},{passive:true});
 function crc(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
@@ -65,7 +65,7 @@ function mapUrl(o){return o.map||('https://www.google.com/maps/search/?api=1&que
 function card(o){
   const go=o.status==='delivering',dn=o.status==='done';
   return `<div class="c ${go?'go':''} ${dn?'done':''}"><div class="top"><b>${esc(o.name)}</b><small>#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)}</small></div>
-  ${go?'<span class="tag">กำลังไปส่ง</span>':''}${dn?`<span class="tag" style="background:#e7f6ee;color:var(--ok)">ส่งแล้ว ${hm(o.rdone)} · ${o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด'}${o.billNo?' · บิล '+esc(o.billNo):''}</span>`:''}
+  ${!go&&!dn&&o.kst==='ready'?'<span class="tag" style="background:#e7f6ee;color:var(--ok)">✅ อาหารพร้อม มารับของได้</span>':''}${!go&&!dn&&o.kst==='cook'?'<span class="tag" style="background:#fff3d6;color:#8a5a00">🍳 ครัวกำลังทำ</span>':''}${!go&&!dn&&!o.kst?'<span class="tag" style="background:#eee;color:var(--mute)">รอเข้าครัว</span>':''}  ${go?'<span class="tag">กำลังไปส่ง</span>':''}${dn?`<span class="tag" style="background:#e7f6ee;color:var(--ok)">ส่งแล้ว ${hm(o.rdone)} · ${o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด'}${o.billNo?' · บิล '+esc(o.billNo):''}</span>`:''}
   <div class="ad">${esc(o.addr)||'<i>ไม่ได้ใส่ที่อยู่ — ดูหมุดแผนที่</i>'}${o.note?`<br><b>ฝากบอก:</b> ${esc(o.note)}`:''}</div>
   <ul>${(o.lines||[]).map(l=>`<li>${l.q} × ${esc(l.name)}</li>`).join('')}</ul>
   <div class="money">เก็บเงิน ฿${fm(due(o))}</div>
@@ -99,7 +99,8 @@ async function load(){
   if(!K){render('ลิงก์ไม่ครบ — ขอลิงก์ไรเดอร์จากร้าน');return}
   try{D=await rpc('rider_orders',{k:K})}catch(e){render(e.message==='key'?'ลิงก์นี้ใช้ไม่ได้แล้ว — ขอลิงก์ใหม่จากร้าน':'เชื่อมต่อไม่ได้ กำลังลองใหม่…');return}
   const ids=D.orders.filter(o=>o.status!=='done').map(o=>o.id);
-  if(seen&&ids.some(i=>!seen.has(i)))beep();seen=new Set(ids);
+  const rd=D.orders.filter(o=>o.status!=='done'&&o.kst==='ready').map(o=>o.id);
+  if((seen&&ids.some(i=>!seen.has(i)))||(rseen&&rd.some(i=>!rseen.has(i))))beep();seen=new Set(ids);rseen=new Set(rd);
   $('#hT').textContent='อัปเดต '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
   if($('#sheet').hidden)render();
 }
