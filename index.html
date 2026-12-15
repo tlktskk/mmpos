@@ -1045,7 +1045,8 @@ function vSettings(){setTimeout(hlpStatus,0);
   <div><label for="cN">ชื่อร้าน</label><input id="cN" value="${esc(c.name)}"></div><div><label for="cPh">เบอร์โทร</label><input id="cPh" value="${esc(c.phone)}"></div></div>
   <label for="cA">ที่อยู่</label><input id="cA" value="${esc(c.address)}">
   <label for="cPP">พร้อมเพย์ (เบอร์มือถือ หรือเลขบัตรประชาชน/เลขผู้เสียภาษี)</label><input id="cPP" inputmode="numeric" value="${esc(c.promptpay)}">
-  <label for="cT">โต๊ะ (คั่นด้วยจุลภาค เช่น 1,2,3,บาร์ 1 หรือพิมพ์ 1-10)</label><input id="cT" value="${esc(c.tables.join(', '))}">
+  <label>จำนวนโต๊ะ <small>(กด + / − บันทึกทันที)</small></label><div class="row" style="gap:10px;align-items:center;margin-bottom:6px"><button class="btn" data-act="tbn" data-v="-1" style="min-width:56px;font-size:22px" aria-label="ลดโต๊ะ">−</button><b style="font-size:26px;min-width:48px;text-align:center">${c.tables.length}</b><button class="btn" data-act="tbn" data-v="1" style="min-width:56px;font-size:22px" aria-label="เพิ่มโต๊ะ">+</button><span class="muted">โต๊ะ</span></div>
+  <label for="cT">ชื่อโต๊ะ (พิมพ์ตัวเลขเดียว เช่น 25 = โต๊ะ 1–25 · หรือคั่นด้วยจุลภาค เช่น 1-10, บาร์ 1, VIP)</label><input id="cT" value="${esc(c.tables.join(', '))}">
   <label for="cPin">PIN ผู้จัดการ 4–6 หลัก (ล็อกหน้ารายงาน เมนู ตั้งค่า) ${c.pinH?'— ตั้งไว้แล้ว เว้นว่างถ้าไม่เปลี่ยน':'— ยังไม่ได้ตั้ง'}</label><div class="row"><input id="cPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" style="flex:1">${c.pinH?'<button class="btn danger" data-act="clearpin">ลบ PIN</button>':''}</div>
   <label for="lgF">โลโก้หัวบิล (รูป PNG/JPG — ระบบย่อและแปลงเป็นขาวดำให้)</label>
   <div class="row" style="align-items:center">${okLogo(c.logo)?'':'<span class="muted">ยังไม่มีโลโก้</span>'}
@@ -1092,7 +1093,7 @@ function vSettings(){setTimeout(hlpStatus,0);
   <div class="row"><span class="sp"></span><button class="btn sm" data-act="sqlcopy">คัดลอก SQL</button></div><pre><code>${esc(SQL)}</code></pre></details></div></div>
   <div class="card" style="margin-top:14px"><h2>สำรองข้อมูล</h2><p class="muted" style="margin-top:0">ไฟล์สำรองมีเมนู สต็อก ตั้งค่า และบิลทั้งหมด</p><div class="row"><button class="btn" data-act="backup">ดาวน์โหลดไฟล์สำรอง</button><button class="btn" data-act="restore">นำเข้าไฟล์สำรอง</button><span class="sp"></span><button class="btn danger" data-act="purge">ลบบิลเก่ากว่า 1 ปี</button></div></div></section>`;
 }
-function parseTables(s){const out=[];s.split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>{const m=x.match(/^(\d+)\s*-\s*(\d+)$/);if(m)for(let i=+m[1];i<=+m[2];i++)out.push(String(i));else out.push(x)});return[...new Set(out)]}
+function parseTables(s){s=String(s).trim();if(/^\d+$/.test(s)&&+s>0&&+s<=300)return Array.from({length:+s},(_,i)=>String(i+1));const out=[];s.split(/[,，、\n]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>{const m=x.match(/^(\d+)\s*-\s*(\d+)$/);if(m)for(let i=+m[1];i<=+m[2];i++)out.push(String(i));else out.push(x)});return[...new Set(out)]}
 
 /* ---------- เรนเดอร์ ---------- */
 function render(){
@@ -1174,8 +1175,11 @@ const A={
   csv(){dl('ยอดขาย-'+cfg().name+'-'+dk(Date.now())+'.csv',csvText(),'text/csv')},
   csvcopy(){navigator.clipboard.writeText(csvText()).then(()=>toast('คัดลอกแล้ว วางใน Excel ได้เลย'),()=>toast('คัดลอกไม่ได้'))},
   async savecfg(){const g=id=>$(id).value.trim(),t=parseTables(g('#cT'));if(!t.length){toast('ใส่โต๊ะอย่างน้อย 1 โต๊ะ');return}
-    const pin=g('#cPin');if(pin&&!/^\d{4,6}$/.test(pin)){toast('PIN ต้องเป็นตัวเลข 4–6 หลัก');return}const pinH=pin?await sha(pin):cfg().pinH;
-    put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{name:g('#cN')||cfg().name,phone:g('#cPh'),address:g('#cA'),promptpay:g('#cPP').replace(/\D/g,''),tables:t,footer:g('#cF'),paper:+$('#cW').value,prIP:g('#cIP').replace(/[^0-9.]/g,''),drawer:$('#cDr').checked,kPrint:$('#cK').checked,pinH,logoW:$('#lgW')?+$('#lgW').value:cfg().logoW,sample:false}));toast(pin?'บันทึกแล้ว · ตั้ง PIN แล้ว':'บันทึกแล้ว')},
+    let pin=g('#cPin'),pinBad=false;if(pin&&!/^\d{4,6}$/.test(pin)){pinBad=true;pin=''}const pinH=pin?await sha(pin):cfg().pinH;
+    put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{name:g('#cN')||cfg().name,phone:g('#cPh'),address:g('#cA'),promptpay:g('#cPP').replace(/\D/g,''),tables:t,footer:g('#cF'),paper:+$('#cW').value,prIP:g('#cIP').replace(/[^0-9.]/g,''),drawer:$('#cDr').checked,kPrint:$('#cK').checked,pinH,logoW:$('#lgW')?+$('#lgW').value:cfg().logoW,sample:false}));render();toast(pinBad?'บันทึกแล้ว (แต่ PIN ไม่เปลี่ยน — PIN ต้องเป็นตัวเลข 4–6 หลัก)':pin?'บันทึกแล้ว · ตั้ง PIN แล้ว':'บันทึกแล้ว · โต๊ะ '+t.length+' โต๊ะ')},
+  tbn(v){const c=cfg(),T=[...c.tables];if(+v>0){const nums=T.map(Number).filter(n=>Number.isInteger(n)&&n>0);let n=(nums.length?Math.max(...nums):0)+1;while(T.includes(String(n)))n++;T.push(String(n))}
+    else{if(T.length<=1){toast('ต้องมีอย่างน้อย 1 โต๊ะ');return}const last=T[T.length-1];if(openBills().some(b=>b.table===last)){toast('โต๊ะ '+last+' ยังมีบิลเปิดอยู่ ปิดบิลก่อน');return}T.pop()}
+    put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{tables:T}));render();toast('โต๊ะทั้งหมด '+T.length+' โต๊ะ')},
   logopick(){$('#lgF').click()},
   logocrop(){const c=cfg(),src=c.logoR||c.logoO||logoSrc;if(src)logoCrop(src);else toast('อัปโหลดโลโก้ใหม่อีกครั้ง')},
   async logodel(){if(await ask('ลบโลโก้ออกจากหัวบิล?','ลบ')){const c=Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{});delete c.logo;delete c.logoSrc;delete c.logoO;delete c.logoR;delete c.logoC;put(c)}},
