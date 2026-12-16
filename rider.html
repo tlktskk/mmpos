@@ -68,9 +68,9 @@ function card(o){
   ${!go&&!dn&&o.kst==='ready'?'<span class="tag" style="background:#e7f6ee;color:var(--ok)">✅ อาหารพร้อม มารับของได้</span>':''}${!go&&!dn&&o.kst==='cook'?'<span class="tag" style="background:#fff3d6;color:#8a5a00">🍳 ครัวกำลังทำ</span>':''}${!go&&!dn&&!o.kst?'<span class="tag" style="background:#eee;color:var(--mute)">รอเข้าครัว</span>':''}  ${go?'<span class="tag">กำลังไปส่ง</span>':''}${dn?`<span class="tag" style="background:#e7f6ee;color:var(--ok)">ส่งแล้ว ${hm(o.rdone)} · ${o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด'}${o.billNo?' · บิล '+esc(o.billNo):''}</span>`:''}
   <div class="ad">${esc(o.addr)||'<i>ไม่ได้ใส่ที่อยู่ — ดูหมุดแผนที่</i>'}${o.note?`<br><b>ฝากบอก:</b> ${esc(o.note)}`:''}</div>
   <ul>${(o.lines||[]).map(l=>`<li>${l.q} × ${esc(l.name)}</li>`).join('')}</ul>
-  <div class="money">เก็บเงิน ฿${fm(due(o))}</div>
+  ${o.paid?`<div class="money" style="color:var(--ok)">✅ ลูกค้าโอนแล้ว ฿${fm(due(o))} — ไม่ต้องเก็บเงิน</div>`:`<div class="money">เก็บเงิน ฿${fm(due(o))}</div>${o.slip?'<span class="tag" style="background:#eef4ff;color:#1f6feb">📎 ลูกค้าส่งสลิปแล้ว รอร้านตรวจ</span>':''}`}
   ${dn?'':`<div class="row"><a class="b" href="tel:${esc(o.phone)}">📞 โทร ${esc(o.phone)}</a><a class="b" href="${esc(mapUrl(o))}" target="_blank" rel="noopener">🗺️ ${o.map?'เปิดหมุด':'ค้นแผนที่'}</a></div>
-  ${D.pp?`<div class="row"><button class="b" data-qr="${esc(o.id)}">📱 QR พร้อมเพย์ ฿${fm(due(o))} ให้ลูกค้าสแกน</button></div>`:''}
+  ${D.pp&&!o.paid?`<div class="row"><button class="b" data-qr="${esc(o.id)}">📱 QR พร้อมเพย์ ฿${fm(due(o))} ให้ลูกค้าสแกน</button></div>`:''}
   <div class="row">${go?'':`<button class="b blue" data-go="${esc(o.id)}">รับของแล้ว ออกไปส่ง</button>`}<button class="b ok" data-dn="${esc(o.id)}">ส่งถึงแล้ว</button></div>`}</div>`;
 }
 function render(err){
@@ -81,7 +81,7 @@ function render(err){
   $('#main').innerHTML=`<h2>ต้องส่ง (${act.length})</h2>${act.map(card).join('')||'<div class="empty">ยังไม่มีออเดอร์ให้ส่ง — มีเข้ามาจะมีเสียงเตือน (เปิดหน้านี้ค้างไว้)</div>'}
   <h2>วันนี้ส่งแล้ว ${dn.length} เที่ยว</h2>${dn.length?`<div class="c"><div class="sum"><span>เงินสดที่ต้องส่งร้าน</span><span>฿${fm(cash)}</span></div><div class="sum" style="color:var(--mute);font-weight:500"><span>ลูกค้าโอน</span><span>฿${fm(tr)}</span></div></div>`:''}${dn.map(card).join('')}`;
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>act1(b.dataset.go,'delivering',''));
-  document.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>payAsk(b.dataset.dn));
+  document.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{const o=D.orders.find(x=>x.id===b.dataset.dn);if(o&&o.paid){if(confirm('ส่งถึง '+o.name+' แล้ว? (ลูกค้าโอนแล้ว)'))act1(o.id,'done','transfer')}else payAsk(b.dataset.dn)});
   document.querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>qrShow(b.dataset.qr));
 }
 function toast(t){const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#1d1f22;color:#fff;padding:10px 16px;border-radius:12px;z-index:20;font-weight:700';document.body.appendChild(d);setTimeout(()=>d.remove(),3500)}

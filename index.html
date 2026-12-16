@@ -113,6 +113,8 @@ nav .badge{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;fon
 .tk li{padding:10px 8px;border-bottom:1px dashed var(--line);cursor:pointer;font-size:19px;display:flex;gap:10px}
 .tk li b{min-width:2ch}.tk li small{display:block;color:var(--acc);font-size:15px}
 .tk li.dn{opacity:.4;text-decoration:line-through}
+.slp{margin:8px 0;padding:10px;border:2px solid #1f6feb;border-radius:12px;background:#eef4ff;display:flex;flex-direction:column;gap:6px}.slp img{max-width:220px;max-height:300px;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:#fff;min-height:60px}
+.slp.ok{border-color:#17824a;background:#e7f6ee;color:#17824a;font-weight:700}.slp.bad{border-color:var(--acc);background:#fde8e5;color:var(--acc)}.slp .okt{color:#17824a;font-weight:600}.slp .wt{color:#b26a00;font-weight:600}
 .tk.cook{border-top-color:var(--blue,#1f6feb)}.tk.cook.late{border-top-color:var(--acc)}
 .tk .tg{display:inline-block;margin:0 14px 4px;padding:0 10px;border-radius:99px;font-size:14px;font-weight:700;background:#e8f0fe;color:#1f6feb}
 .tk .kb{padding:0 12px 12px;display:grid;grid-template-columns:auto 1fr;gap:8px}.tk .kb.one{grid-template-columns:1fr}
@@ -266,7 +268,7 @@ async function push(){
   if(again){again=false;push()}
 }
 setInterval(()=>{if(S.sb&&(S.cs==='off'||S.dirty.size))push()},15000);
-function remote(){stationRun();ooAlert();readyAlert();const k=kCount();if(S.view==='kitchen'&&S.lastK>=0&&k>S.lastK){beep();if(KDS())setTimeout(()=>sayTH('มีออเดอร์ใหม่'),1400)}soft()}
+function remote(){stationRun();ooAlert();readyAlert();slipAlert();const k=kCount();if(S.view==='kitchen'&&S.lastK>=0&&k>S.lastK){beep();if(KDS())setTimeout(()=>sayTH('มีออเดอร์ใหม่'),1400)}soft()}
 window.addEventListener('storage',e=>{if(e.key!=='rpos_docs'||!e.newValue)return;try{const r=JSON.parse(e.newValue);let ch=false;for(const id in r)ch=merge(r[id])||ch;if(ch)remote()}catch(_){}});
 
 /* ---------- ตัวช่วยหน้าจอ ---------- */
@@ -451,10 +453,25 @@ function vOnline(){
   const old=all.filter(o=>['done','rejected'].includes(o.status)&&o.at>day).sort((a,b)=>b.at-a.at).slice(0,20);
   const card=o=>ooCard(o);
   return vOnline2(c,nw,act,old,card)}
+/* สลิปโอนที่ลูกค้าแนบมา */
+const slipPend=o=>o.kind==='oorder'&&o.slip&&!o.slipOk&&!o.slipBad&&!['done','rejected'].includes(o.status)&&!(o.bill&&S.docs[o.bill]&&S.docs[o.bill].status==='paid');
+function slipBlock(o){if(!o.slip)return '';const b=o.bill&&S.docs[o.bill];
+  if(o.slipOk||(b&&b.status==='paid'&&b.pay==='qr'))return `<div class="slp ok">✅ ลูกค้าโอนแล้ว ${o.slipOk?'· ยืนยัน '+hm(o.slipOk):''}${b&&b.no?' · บิล '+esc(b.no):''} <a href="#" data-act="slipv" data-v="${esc(o.slip)}">ดูสลิป</a></div>`;
+  if(o.slipBad)return `<div class="slp bad">แจ้งลูกค้าแล้ว: ${esc(o.slipBad)} — รอสลิปใหม่</div>`;
+  const due=b?sub(b):0;
+  return `<div class="slp"><b>📎 ลูกค้าแนบสลิปโอน · ${hm(o.slipAt)}</b><img data-sl="${esc(o.slip)}" alt="สลิปโอนเงิน" data-act="slipv" data-v="${esc(o.slip)}">
+  <div>ยอดที่ต้องได้ <b style="font-size:20px">฿${fm(due)}</b></div>
+  <div class="${o.slipQr?'okt':'wt'}">${o.slipQr?'✓ อ่าน QR บนสลิปได้ · ไม่ซ้ำกับออเดอร์อื่น':'⚠️ อ่าน QR บนสลิปไม่ได้ — ดูรูปให้ดี'}</div>
+  <small class="muted">เปิดแอปธนาคารเช็กว่ามีเงิน ฿${fm(due)} เข้าจริง แล้วค่อยกดยืนยัน</small>
+  <div class="acts" style="margin-top:6px"><button class="btn ok" data-act="slipok" data-v="${o.id}">✅ เงินเข้าแล้ว — ปิดบิล (โอน)</button><button class="btn" data-act="slipbad" data-v="${o.id}">สลิปมีปัญหา</button></div></div>`}
+const SLU={};function slipImgs(){if(!S.sb)return;document.querySelectorAll('img[data-sl]:not([src])').forEach(async im=>{const p=im.dataset.sl;if(!SLU[p]){try{const {data}=await S.sb.storage.from('slips').createSignedUrl(p,3600);if(data)SLU[p]=data.signedUrl}catch(e){}}if(SLU[p])im.src=SLU[p]})}
+let slSeen=null;function slipAlert(){if(KDS())return;const L=list('oorder').filter(slipPend).map(o=>o.id+':'+o.slipAt);
+  if(slSeen&&L.some(k=>!slSeen.has(k))){beep();setTimeout(()=>sayTH('ลูกค้าส่งสลิปโอนเงิน'),1400)}slSeen=new Set(L)}
 function ooCard(o,kd){{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);return `<div class="oo ${o.status==='new'?'new':''}"><h3><span>${o.type==='table'?'โต๊ะ '+esc(o.table):esc(OTYPE[o.type])+' · '+esc(o.name)}</span><small class="muted" style="font-size:14px">#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)} · ${mins(o.at)}</small></h3>
   ${o.type!=='table'?`<div class="cbox">${esc(o.phone)} <a href="tel:${esc(o.phone)}">โทร</a>${o.time?`<br>${o.type==='dine'?'<b>มาถึง: '+esc(o.time)+'</b>'+(o.pax?' · '+o.pax+' คน':''):'มารับ: '+esc(o.time)}`:''}${o.addr?`<br>ส่ง: ${esc(o.addr)}`:''}${o.map?` <a href="${esc(o.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}</div>`:''}
   <ul>${L.map(l=>`<li${l.miss?' style="color:var(--acc)"':''}><b>${l.q} ×</b> ${esc(l.name)}${l.n?` <i class="muted">(${esc(l.n)})</i>`:''}</li>`).join('')}</ul>
   ${o.note?`<div><b>ฝากบอก:</b> ${esc(o.note)}</div>`:''}${o.type==='deliv'&&(o.rout||o.rdone)?`<div style="color:var(--ok);font-weight:700">🛵 ${o.rdone?'ไรเดอร์ส่งแล้ว '+hm(o.rdone)+' · '+(o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด')+(o.billNo?' · ปิดบิล '+o.billNo:''):'ไรเดอร์ออกไปส่งแล้ว '+hm(o.rout)}</div>`:''}<div><b>รวม ฿${fm(tot)}</b> ${o.why?`<span style="color:var(--acc)">· ${esc(o.why)}</span>`:''}</div>
+  ${slipBlock(o)}
   <div class="acts">${o.status==='new'?`<button class="btn ok" data-act="ooacc" data-v="${o.id}">${o.type==='dine'?'รับจอง (ยังไม่ส่งครัว)':'รับออเดอร์ + ส่งครัว'}</button><button class="btn danger" data-act="oorej" data-v="${o.id}">ปฏิเสธ</button>`:''}
   ${!kd&&o.status==='accepted'&&o.type==='pick'?`<button class="btn pri" data-act="oost" data-v="${o.id}|ready">แจ้งลูกค้า: พร้อมให้มารับ</button>`:''}
   ${o.status==='accepted'&&o.type==='dine'&&o.bill&&S.docs[o.bill]&&S.docs[o.bill].items.some(i=>i.status==='new')?`<button class="btn pri" data-act="oocook" data-v="${o.id}">ลูกค้าใกล้มาถึง — ส่งครัว</button>`:''}
@@ -1122,7 +1139,8 @@ function render(){
   document.body.classList.toggle('kds',KDS());if(KDS()){S.view='kitchen';wakeOn()}
   const v={online:vOnline,sell:vSell,tables:vTables,bill:vBill,kitchen:vKitchen,menu:vMenu,stock:vStock,report:vReport,settings:vSettings}[S.view]||vTables;
   const y=window.scrollY,bl=document.querySelector('.blist'),by=bl?bl.scrollTop:0;
-  const on=ooNew().length;if(lastO<0&&S.cs!=='busy')lastO=on;const rl=KDS()?[]:readyList();$('#main').innerHTML=rl.map(b=>`<button class="rban" data-act="rack" data-v="${b.id}">🔔 ครัว: ${esc(tLabel(b.table))} อาหารพร้อม${b.cust&&b.cust.type==='deliv'?'ส่ง':b.cust&&b.cust.type==='pick'?'ให้ลูกค้ารับ':'เสิร์ฟ'} (${mins(b.ready.at)}) — แตะเมื่อยกแล้ว</button>`).join('')+(on&&S.view!=='online'&&!KDS()?`<button class="oban" data-act="tab" data-v="online">🔔 ออเดอร์ออนไลน์ใหม่ ${on} รายการ — แตะเพื่อรับออเดอร์</button>`:'')+v();
+  const on=ooNew().length;if(lastO<0&&S.cs!=='busy')lastO=on;const rl=KDS()?[]:readyList(),sp=KDS()?[]:list('oorder').filter(slipPend);$('#main').innerHTML=(sp.length&&S.view!=='online'?`<button class="rban" style="background:#1f6feb" data-act="tab" data-v="online">📎 ลูกค้าส่งสลิปโอน ${sp.length} รายการ — แตะเพื่อตรวจ</button>`:'')+rl.map(b=>`<button class="rban" data-act="rack" data-v="${b.id}">🔔 ครัว: ${esc(tLabel(b.table))} อาหารพร้อม${b.cust&&b.cust.type==='deliv'?'ส่ง':b.cust&&b.cust.type==='pick'?'ให้ลูกค้ารับ':'เสิร์ฟ'} (${mins(b.ready.at)}) — แตะเมื่อยกแล้ว</button>`).join('')+(on&&S.view!=='online'&&!KDS()?`<button class="oban" data-act="tab" data-v="online">🔔 ออเดอร์ออนไลน์ใหม่ ${on} รายการ — แตะเพื่อรับออเดอร์</button>`:'')+v();
+  setTimeout(slipImgs,0);
   if(S.view==='kitchen')S.lastK=kCount();
   window.scrollTo(0,y);const nb=document.querySelector('.blist');if(nb)nb.scrollTop=by;
 }
@@ -1170,6 +1188,16 @@ const A={
   pay(){needT(payModal)},
   async cancelbill(){const b=S.docs[S.bill];if(!b.items.length||await ask('ยกเลิกบิล'+(b.table?'โต๊ะ '+b.table:'นี้')+' ทั้งบิล?','ยกเลิกบิล')){del(b);if(S.view==='sell')nextOrder();else{S.view='tables';render()}}},
   kdone(v){const[id,x]=v.split('|'),b=S.docs[id],i=b&&b.items[+x];if(!i)return;if(i.status==='sent'){i.status='done';i.doneAt=Date.now()}else{i.status='sent'}put(b)},
+  async slipok(id){const o=S.docs[id],b=o&&o.bill&&S.docs[o.bill];if(!b){toast('ไม่พบบิลของออเดอร์นี้');return}
+    if(b.status==='paid'){o.slipOk=Date.now();put(o);toast('บิลนี้ปิดไปแล้ว');return}
+    const t=sub(b);if(!await ask('ยืนยันว่าเงิน ฿'+fm(t)+' เข้าบัญชีร้านแล้ว? ระบบจะปิดบิลเป็น "โอน" และตัดสต็อก','ยืนยัน เงินเข้าแล้ว'))return;
+    if(pendN(b))sendKitchen(b,true);Object.assign(b,{status:'paid',paidAt:Date.now(),no:nextNo(),disc:0,total:t,pay:'qr',recv:t,slip:o.slip});applyStock(b,1);put(b);
+    o.slipOk=Date.now();o.slipBad='';put(o);toast('ปิดบิล '+b.no+' แล้ว (โอน) — ลูกค้าเห็นว่าร้านได้รับเงินแล้ว')},
+  slipbad(id){const o=S.docs[id];if(!o)return;const rs=['ยอดเงินไม่ตรง','รูปสลิปไม่ชัด','ยังไม่พบเงินเข้าบัญชี','สลิปไม่ใช่ของร้านนี้'];
+    modal(`<h2>สลิปมีปัญหา</h2><p class="muted" style="margin-top:0">เลือกเหตุผล ลูกค้าจะเห็นข้อความนี้และส่งสลิปใหม่ได้</p><div class="solist">${rs.map(r=>`<button data-r="${r}">${r}</button>`).join('')}</div><div class="acts"><button class="btn" id="sbX">ยกเลิก</button></div>`,m=>{
+      m.querySelector('#sbX').onclick=close;m.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{o.slipBad=b.dataset.r;put(o);close();toast('แจ้งลูกค้าแล้ว')})})},
+  async slipv(p){if(!SLU[p]&&S.sb){try{const {data}=await S.sb.storage.from('slips').createSignedUrl(p,3600);if(data)SLU[p]=data.signedUrl}catch(e){}}
+    if(!SLU[p]){toast('เปิดสลิปไม่ได้ — ต้องล็อกอินคลาวด์');return}modal(`<img src="${SLU[p]}" alt="สลิปโอนเงิน" style="max-width:100%;max-height:75vh;display:block;margin:0 auto"><div class="acts"><button class="btn" id="svX">ปิด</button></div>`,m=>{m.querySelector('#svX').onclick=close})},
   kstart(id){const b=S.docs[id],n=Date.now();if(!b)return;b.items.forEach(i=>{if(i.status==='sent'&&!i.cookAt)i.cookAt=n});put(b);kstSet(b,'cook')},
   kready(id){const b=S.docs[id],n=Date.now();if(!b)return;b.items.forEach(i=>{if(i.status==='sent'){i.status='done';i.doneAt=n}});b.ready={at:n};put(b);kstSet(b,'ready');toast('แจ้งหน้าร้านแล้ว: '+tLabel(b.table))},
   rack(id){const b=S.docs[id];if(!b||!b.ready)return;const a=rAck(),t=Date.now()-86400000;for(const k in a)if(a[k]<t)delete a[k];a[id+':'+b.ready.at]=Date.now();try{localStorage.rpos_rack=JSON.stringify(a)}catch(e){}render()},
