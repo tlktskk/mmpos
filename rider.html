@@ -54,7 +54,11 @@ let D={orders:[]},seen=null,rseen=null,busy=false,ac;
 function beep(){try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume();const t0=ac.currentTime+.02;[[1046,0],[1568,.2],[1046,.5],[1568,.7]].forEach(([f,t])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,t0+t);g.gain.exponentialRampToValueAtTime(.8,t0+t+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+t+.17);o.connect(g).connect(ac.destination);o.start(t0+t);o.stop(t0+t+.18)})}catch(e){}if(navigator.vibrate)navigator.vibrate([300,150,300])}
 document.addEventListener('pointerdown',()=>{try{ac=ac||new AudioContext();ac.resume()}catch(e){}},{passive:true});
 function crc(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
-function ppPayload(id,amt){const f=(t,v)=>t+String(v.length).padStart(2,'0')+v;id=String(id).replace(/\D/g,'');
+/* QR ร้านค้า (ถุงเงิน/แม่มณี ฯลฯ): ใส่ยอดเงินลงใน QR ร้านเดิม → เงินเข้าแอปร้านค้าและแจ้งเตือนในแอปนั้น */
+function mqrPay(raw,amt){const T=[];let i=0;while(i<raw.length){const t=raw.substr(i,2),n=+raw.substr(i+2,2);if(!(n>=0))break;T.push([t,raw.substr(i+4,n)]);i+=4+n}
+  const f=(t,v)=>t+String(v.length).padStart(2,'0')+v,L=T.filter(([t])=>t!=='54'&&t!=='63').map(([t,v])=>[t,t==='01'?(amt?'12':'11'):v]);if(amt)L.push(['54',(+amt).toFixed(2)]);
+  L.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);const p=L.map(([t,v])=>f(t,v)).join('')+'6304';return p+crc(p)}
+function ppPayload(id,amt){if(/^000201/.test(String(id)))return mqrPay(String(id),amt);const f=(t,v)=>t+String(v.length).padStart(2,'0')+v;id=String(id).replace(/\D/g,'');
   const acc=id.length>=13?f(id.length===13?'02':'03',id):f('01',('0000000000000'+id.replace(/^0/,'66')).slice(-13));
   const p=f('00','01')+f('01',amt?'12':'11')+f('29',f('00','A000000677010111')+acc)+f('58','TH')+f('53','764')+(amt?f('54',(+amt).toFixed(2)):'')+'6304';return p+crc(p)}
 const QRC={};function qrURL(id,amt){const t=ppPayload(id,amt);if(QRC[t])return QRC[t];if(typeof QRCode==='undefined')return '';const d=document.createElement('div');new QRCode(d,{text:t,width:480,height:480,correctLevel:QRCode.CorrectLevel.M});const c=d.querySelector('canvas');

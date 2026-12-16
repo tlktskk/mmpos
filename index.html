@@ -290,7 +290,11 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(S.pend){S.pend=false
 
 /* ---------- พร้อมเพย์ ---------- */
 function crc(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
-function ppPayload(id,amt){
+/* QR ร้านค้า (ถุงเงิน/แม่มณี ฯลฯ): ใส่ยอดเงินลงใน QR ร้านเดิม → เงินเข้าแอปร้านค้าและแจ้งเตือนในแอปนั้น */
+function mqrPay(raw,amt){const T=[];let i=0;while(i<raw.length){const t=raw.substr(i,2),n=+raw.substr(i+2,2);if(!(n>=0))break;T.push([t,raw.substr(i+4,n)]);i+=4+n}
+  const f=(t,v)=>t+String(v.length).padStart(2,'0')+v,L=T.filter(([t])=>t!=='54'&&t!=='63').map(([t,v])=>[t,t==='01'?(amt?'12':'11'):v]);if(amt)L.push(['54',(+amt).toFixed(2)]);
+  L.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);const p=L.map(([t,v])=>f(t,v)).join('')+'6304';return p+crc(p)}
+function ppPayload(id,amt){if(/^000201/.test(String(id)))return mqrPay(String(id),amt);
   const f=(t,v)=>t+String(v.length).padStart(2,'0')+v;id=String(id).replace(/\D/g,'');
   const acc=id.length>=13?f(id.length===13?'02':'03',id):f('01',('0000000000000'+id.replace(/^0/,'66')).slice(-13));
   const p=f('00','01')+f('01',amt?'12':'11')+f('29',f('00','A000000677010111')+acc)+f('58','TH')+f('53','764')+(amt?f('54',(+amt).toFixed(2)):'')+'6304';
@@ -379,7 +383,7 @@ function printReceipt(b){
   <div class="hr"></div><div class="c">${esc(c.footer)}</div>`,{drawer:b.pay==='cash'});
 }
 function printCheck(b){
-  const c=cfg(),s=sub(b),img=c.promptpay?qrData(ppPayload(c.promptpay,s)):null;
+  const c=cfg(),s=sub(b),img=(c.mqr||c.promptpay)?qrData(ppPayload(c.mqr||c.promptpay,s)):null;
   printHTML(slipHead(c)+`<div class="c">ใบแจ้งค่าอาหาร (ยังไม่ใช่ใบเสร็จ)</div><div class="l"><span>${esc(tLabel(b.table))}</span><span>${dt(Date.now())}</span></div>${custSlip(b)}<div class="hr"></div>${slipItems(b)}<div class="hr"></div><div class="l big"><span>ยอดรวม</span><span>${fm(s)}</span></div>${img?`<img class="qr" src="${img}" alt=""><div class="c">สแกนจ่ายพร้อมเพย์</div>`:''}`);
 }
 function printKitchen(b,items){printHTML(`<div class="c big">ครัว · ${esc(tLabel(b.table))}</div><div class="c">${dt(Date.now())}</div>${custSlip(b,1)}<div class="hr"></div>${items.map(i=>`<div class="k"><b>${i.qty} ×</b> ${esc(i.name)}${i.note?`<div>  → ${esc(i.note)}</div>`:''}</div>`).join('')}<div class="hr"></div>`)}
@@ -773,7 +777,7 @@ function payModal(){
   <div class="tot" style="margin:12px 0"><span>ต้องชำระ</span><span class="num" id="pT"></span></div>
   <div class="seg"><button id="mCash" class="on">เงินสด</button><button id="mQr">โอน / QR พร้อมเพย์</button></div>
   <div id="cashBox"><label for="pR">รับเงินมา</label><input id="pR" inputmode="decimal"><div class="chips" id="qk"></div><div class="tot" style="font-size:22px;margin-top:10px"><span>เงินทอน</span><span class="num" id="pC">฿0</span></div></div>
-  <div id="qrBox" hidden>${c.promptpay?'<div class="qrbox" id="qr"></div><p class="muted" style="text-align:center">ให้ลูกค้าสแกน แล้วตรวจยอดเข้าบัญชีก่อนกดยืนยัน</p>':'<p class="muted">ยังไม่ได้ตั้งเบอร์/เลขพร้อมเพย์ — ไปที่ ตั้งค่า</p>'}</div>
+  <div id="qrBox" hidden>${(c.mqr||c.promptpay)?'<div class="qrbox" id="qr"></div><p class="muted" style="text-align:center">ให้ลูกค้าสแกน แล้วตรวจยอดเข้าบัญชีก่อนกดยืนยัน</p>':'<p class="muted">ยังไม่ได้ตั้งเบอร์/เลขพร้อมเพย์ — ไปที่ ตั้งค่า</p>'}</div>
   <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="pP" style="width:22px;min-height:22px" ${c.rPrint?'checked':''}> พิมพ์ใบเสร็จ</label>
   <div class="acts"><button class="btn" id="pX">ยกเลิก</button><button class="btn ok" id="pOk" style="min-width:180px">ยืนยันรับเงิน</button></div>`,m=>{
     const tot=()=>Math.max(0,s-disc),D=m.querySelector('#pD'),R=m.querySelector('#pR');
@@ -782,7 +786,7 @@ function payModal(){
       const t=tot(),qs=[t,...[20,50,100,500,1000].map(x=>Math.ceil(t/x)*x)].filter((v,i,a)=>v>0&&a.indexOf(v)===i).slice(0,5);
       m.querySelector('#qk').innerHTML=qs.map((v,i)=>`<button data-q="${v}">${i?'฿'+fm(v):'พอดี'}</button>`).join('');
       m.querySelectorAll('[data-q]').forEach(x=>x.onclick=()=>{R.value=x.dataset.q;upd()});
-      if(method==='qr'&&c.promptpay)qrInto(m.querySelector('#qr'),ppPayload(c.promptpay,tot()));};
+      if(method==='qr'&&(c.mqr||c.promptpay))qrInto(m.querySelector('#qr'),ppPayload(c.mqr||c.promptpay,tot()));};
     D.oninput=upd;R.oninput=upd;
     const setM=v=>{method=v;m.querySelector('#mCash').className=v==='cash'?'on':'';m.querySelector('#mQr').className=v==='qr'?'on':'';m.querySelector('#cashBox').hidden=v!=='cash';m.querySelector('#qrBox').hidden=v!=='qr';upd()};
     m.querySelector('#mCash').onclick=()=>setM('cash');m.querySelector('#mQr').onclick=()=>setM('qr');m.querySelector('#pX').onclick=close;
@@ -1074,6 +1078,7 @@ function vSettings(){setTimeout(hlpStatus,0);
   <div><label for="cN">ชื่อร้าน</label><input id="cN" value="${esc(c.name)}"></div><div><label for="cPh">เบอร์โทร</label><input id="cPh" value="${esc(c.phone)}"></div></div>
   <label for="cA">ที่อยู่</label><input id="cA" value="${esc(c.address)}">
   <label for="cPP">พร้อมเพย์ (เบอร์มือถือ หรือเลขบัตรประชาชน/เลขผู้เสียภาษี)</label><input id="cPP" inputmode="numeric" value="${esc(c.promptpay)}">
+  <label for="cMQ">QR ร้านค้า เช่น ถุงเงิน/แม่มณี <small>(ใส่แล้วจะใช้แทนพร้อมเพย์ — เงินเข้าแอปร้านค้าและมีแจ้งเตือน · เว้นว่าง = ใช้พร้อมเพย์)</small></label><input id="cMQ" placeholder="000201010211..." value="${esc(c.mqr||'')}" style="font-family:monospace;font-size:13px">
   <label>จำนวนโต๊ะ <small>(กด + / − บันทึกทันที)</small></label><div class="row" style="gap:10px;align-items:center;margin-bottom:6px"><button class="btn" data-act="tbn" data-v="-1" style="min-width:56px;font-size:22px" aria-label="ลดโต๊ะ">−</button><b style="font-size:26px;min-width:48px;text-align:center">${c.tables.length}</b><button class="btn" data-act="tbn" data-v="1" style="min-width:56px;font-size:22px" aria-label="เพิ่มโต๊ะ">+</button><span class="muted">โต๊ะ</span></div>
   <label for="cT">ชื่อโต๊ะ (พิมพ์ตัวเลขเดียว เช่น 25 = โต๊ะ 1–25 · หรือคั่นด้วยจุลภาค เช่น 1-10, บาร์ 1, VIP)</label><input id="cT" value="${esc(c.tables.join(', '))}">
   <label for="cPin">PIN ผู้จัดการ 4–6 หลัก (ล็อกหน้ารายงาน เมนู ตั้งค่า) ${c.pinH?'— ตั้งไว้แล้ว เว้นว่างถ้าไม่เปลี่ยน':'— ยังไม่ได้ตั้ง'}</label><div class="row"><input id="cPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" style="flex:1">${c.pinH?'<button class="btn danger" data-act="clearpin">ลบ PIN</button>':''}</div>
@@ -1219,7 +1224,7 @@ const A={
   csvcopy(){navigator.clipboard.writeText(csvText()).then(()=>toast('คัดลอกแล้ว วางใน Excel ได้เลย'),()=>toast('คัดลอกไม่ได้'))},
   async savecfg(){const g=id=>$(id).value.trim(),t=parseTables(g('#cT'));if(!t.length){toast('ใส่โต๊ะอย่างน้อย 1 โต๊ะ');return}
     let pin=g('#cPin'),pinBad=false;if(pin&&!/^\d{4,6}$/.test(pin)){pinBad=true;pin=''}const pinH=pin?await sha(pin):cfg().pinH;
-    put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{name:g('#cN')||cfg().name,phone:g('#cPh'),address:g('#cA'),promptpay:g('#cPP').replace(/\D/g,''),tables:t,footer:g('#cF'),paper:+$('#cW').value,bFont:$('#cBF').value,prIP:g('#cIP').replace(/[^0-9.]/g,''),drawer:$('#cDr').checked,kPrint:$('#cK').checked,pinH,logoW:$('#lgW')?+$('#lgW').value:cfg().logoW,sample:false}));render();toast(pinBad?'บันทึกแล้ว (แต่ PIN ไม่เปลี่ยน — PIN ต้องเป็นตัวเลข 4–6 หลัก)':pin?'บันทึกแล้ว · ตั้ง PIN แล้ว':'บันทึกแล้ว · โต๊ะ '+t.length+' โต๊ะ')},
+    put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{name:g('#cN')||cfg().name,phone:g('#cPh'),address:g('#cA'),promptpay:g('#cPP').replace(/\D/g,''),mqr:(v=>/^000201/.test(v)&&v.slice(-4)===crc(v.slice(0,-4))?v:'')(g('#cMQ').replace(/\s/g,'')),tables:t,footer:g('#cF'),paper:+$('#cW').value,bFont:$('#cBF').value,prIP:g('#cIP').replace(/[^0-9.]/g,''),drawer:$('#cDr').checked,kPrint:$('#cK').checked,pinH,logoW:$('#lgW')?+$('#lgW').value:cfg().logoW,sample:false}));render();toast(pinBad?'บันทึกแล้ว (แต่ PIN ไม่เปลี่ยน — PIN ต้องเป็นตัวเลข 4–6 หลัก)':pin?'บันทึกแล้ว · ตั้ง PIN แล้ว':'บันทึกแล้ว · โต๊ะ '+t.length+' โต๊ะ')},
   tbn(v){const c=cfg(),T=[...c.tables];if(+v>0){const nums=T.map(Number).filter(n=>Number.isInteger(n)&&n>0);let n=(nums.length?Math.max(...nums):0)+1;while(T.includes(String(n)))n++;T.push(String(n))}
     else{if(T.length<=1){toast('ต้องมีอย่างน้อย 1 โต๊ะ');return}const last=T[T.length-1];if(openBills().some(b=>b.table===last)){toast('โต๊ะ '+last+' ยังมีบิลเปิดอยู่ ปิดบิลก่อน');return}T.pop()}
     put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{tables:T}));render();toast('โต๊ะทั้งหมด '+T.length+' โต๊ะ')},
