@@ -321,7 +321,7 @@ function reqPrint(b,t,only,local){if(!viaStation()){local();return}b.preq={t,at:
 /* พิมพ์ตรงเข้าเครื่องพิมพ์ผ่าน "ตัวช่วยพิมพ์ mmPOS" (โปรแกรมเล็กบนคอม ฟังที่ localhost:9123) */
 const HELPER='http://localhost:9123';let hlp={ok:null,at:0};
 async function helperOk(force){if(!force&&Date.now()-hlp.at<20000&&hlp.ok!==null)return hlp.ok;try{const r=await fetch(HELPER+'/ping',{cache:'no-store',signal:AbortSignal.timeout(1500)});hlp={ok:r.ok,at:Date.now()}}catch(e){hlp={ok:false,at:Date.now()}}return hlp.ok}
-const SLIPCSS=w=>`.s{font:12px/1.35 Tahoma,"Leelawadee UI",sans-serif;color:#000;background:#fff;width:${w}px;padding:0 2px;box-sizing:border-box}.s .c{text-align:center}.s .big{font-size:16px;font-weight:700}.s .hr{border-top:1px dashed #000;margin:4px 0}.s .l{display:flex;justify-content:space-between;gap:6px}.s .k{font-size:15px}.s img.qr{width:32mm;height:32mm;display:block;margin:4px auto}.s img.logo{display:block;margin:0 auto 3px;height:auto;max-width:100%;max-height:none;object-fit:contain}`;
+const SLIPCSS=(w,k=1)=>`.s{font:${12*k}px/1.35 Tahoma,"Leelawadee UI",sans-serif;color:#000;background:#fff;width:${w}px;padding:0 2px;box-sizing:border-box}.s .c{text-align:center}.s .big{font-size:${16*k}px;font-weight:700}.s .hr{border-top:1px dashed #000;margin:4px 0}.s .l{display:flex;justify-content:space-between;gap:6px}.s .k{font-size:${15*k}px}.s img.qr{width:32mm;height:32mm;display:block;margin:4px auto}.s img.logo{display:block;margin:0 auto 3px;height:auto;max-width:100%;max-height:none;object-fit:contain}`;
 /* ฟอนต์บิล: โหลดจาก Google Fonts แล้วฝังเป็น data URL (ภาพสำหรับเครื่องพิมพ์ใบเสร็จต้องฝังฟอนต์ในตัว) */
 const BFONTS=[['','ค่าเริ่มต้น (Tahoma)'],['Kanit','Kanit — หัวกลม ทันสมัย'],['Sarabun','Sarabun — แบบเอกสาร'],['Prompt','Prompt — เรียบ ตัวเลขสวย'],['Mitr','Mitr — กลม เป็นกันเอง'],['IBM Plex Sans Thai','IBM Plex Sans Thai']];
 const fontQ=f=>'https://fonts.googleapis.com/css2?family='+f.replace(/ /g,'+')+':wght@400;700&display=swap';
@@ -336,7 +336,7 @@ async function slipBytes(h,paper,drawer){
   const bf=cfg().bFont||'';let emb='';if(bf){try{await fontReady(bf);emb=await fontEmbed(bf)}catch(e){emb=''}}
   const dots=paper==58?384:576,pw=Math.round((paper==58?48:72)*96/25.4);
   const box=document.createElement('div');box.style.cssText='position:fixed;left:-10000px;top:0;background:#fff';
-  box.innerHTML=`<div class="s"><style>${emb}${SLIPCSS(pw)}${emb?`.s{font-family:"${bf}",Tahoma,sans-serif}`:''}</style>${h}</div>`;document.body.appendChild(box);
+  box.innerHTML=`<div class="s"><style>${emb}${SLIPCSS(pw,(+cfg().bSize||100)/100)}${emb?`.s{font-family:"${bf}",Tahoma,sans-serif}`:''}</style>${h}</div>`;document.body.appendChild(box);
   const el=box.firstChild;await Promise.all([...el.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));
   const H=Math.ceil(el.getBoundingClientRect().height)+8,xml=new XMLSerializer().serializeToString(el);box.remove();
   const sc=dots/pw,Hd=Math.ceil(H*sc);
@@ -362,6 +362,7 @@ async function printHTML(h,opt){
 }
 function printWin(h){
   const p=$('#print'),bf=cfg().bFont;p.className='w'+cfg().paper;p.innerHTML=h;p.style.fontFamily=bf?'"'+bf+'",Tahoma,sans-serif':'';if(bf)fontLink(bf);
+  {const k=(+cfg().bSize||100)/100;if(k!==1)p.insertAdjacentHTML('afterbegin',`<style>#print{font-size:${12*k}px!important}#print .big{font-size:${16*k}px!important}#print .k{font-size:${15*k}px!important}</style>`)}
   if(inFrame){toast('หน้าตัวอย่างนี้สั่งพิมพ์ไม่ได้ — เปิดไฟล์ระบบในเบราว์เซอร์ Chrome เพื่อพิมพ์');return}
   try{window.print()}catch(e){toast('สั่งพิมพ์ไม่ได้ — ลองเปิดใน Chrome')}
 }
@@ -1069,7 +1070,8 @@ function vSettings(){setTimeout(hlpStatus,0);
   <label for="cF">ข้อความท้ายใบเสร็จ</label><input id="cF" value="${esc(c.footer)}">
   <div class="form"><div><label for="cW">ขนาดกระดาษเครื่องพิมพ์</label><select id="cW"><option value="58" ${c.paper==58?'selected':''}>58 มม.</option><option value="80" ${c.paper==80?'selected':''}>80 มม.</option></select></div>
   ${(fontLink(c.bFont),'')}<div><label for="cBF">ฟอนต์บนใบเสร็จ / บิลลูกค้า</label><select id="cBF">${BFONTS.map(([v,n])=>`<option value="${v}" ${(c.bFont||'')===v?'selected':''}>${n}</option>`).join('')}</select>
-  <div id="bfPv" style="margin-top:6px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;background:#fff;color:#000;font-family:${c.bFont?`'${c.bFont}',`:''}Tahoma,sans-serif">${esc(c.name||'มุมเมาบาร์')}<br>2 × ข้าวกะเพราหมูสับ ไข่ดาว <b style="float:right">120.00</b><br><b>สุทธิ ฿1,234</b></div></div>
+  <div id="bfPv" style="margin-top:6px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;background:#fff;color:#000;font-size:${12*(+c.bSize||100)/100*1.25}px;font-family:${c.bFont?`'${c.bFont}',`:''}Tahoma,sans-serif">${esc(c.name||'มุมเมาบาร์')}<br>2 × ข้าวกะเพราหมูสับ ไข่ดาว <b style="float:right">120.00</b><br><b>สุทธิ ฿1,234</b></div>
+  <label for="cBS" style="margin-top:8px">ขนาดตัวหนังสือบนใบเสร็จ: <b id="bsV">${+c.bSize||100}%</b></label><input type="range" id="cBS" min="80" max="160" step="10" value="${+c.bSize||100}" style="width:100%"></div>
   <div><label>&nbsp;</label><label style="display:flex;gap:8px;color:var(--ink);margin:0"><input type="checkbox" id="cK" style="width:22px;min-height:22px" ${c.kPrint?'checked':''}> พิมพ์ใบสั่งเข้าครัวทุกครั้งที่กดส่งครัว</label></div></div>
   <div class="form"><div><label for="cIP">IP เครื่องพิมพ์ (พิมพ์ตรง ไม่ผ่าน Windows)</label><input id="cIP" inputmode="decimal" placeholder="เช่น 192.168.0.181 — เว้นว่าง = พิมพ์ผ่าน Windows" value="${esc(c.prIP||'')}"></div>
   <div><label>&nbsp;</label><label style="display:flex;gap:8px;color:var(--ink);margin:0"><input type="checkbox" id="cDr" style="width:22px;min-height:22px" ${c.drawer?'checked':''}> เปิดลิ้นชักเก็บเงินเมื่อรับเงินสด</label></div></div>
@@ -1269,10 +1271,11 @@ async function setLogo(src,mode,ext){try{const c0=cfg(),o=ext||(src.startsWith('
   put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{logo,logoO:o,logoMode:mode,logoW:Math.min(logoMax(),+c0.logoW||40)},ext||{}));toast('ใส่โลโก้แล้ว — ปรับขนาดได้ แล้วกดทดสอบพิมพ์เพื่อดู')}
   catch(e){toast('อ่านรูปไม่ได้ ลองไฟล์ PNG หรือ JPG')}}
 let logoSrc='';
-document.addEventListener('input',e=>{if(e.target.id==='lgW'){const v=+e.target.value,pv=$('#lgPv'),lb=$('#lgV');if(pv)pv.style.width=v+'mm';if(lb)lb.textContent=v+' มม.'}});
+document.addEventListener('input',e=>{if(e.target.id==='cBS'){const v=+e.target.value,pv=$('#bfPv'),lb=$('#bsV');if(pv)pv.style.fontSize=(12*v/100*1.25)+'px';if(lb)lb.textContent=v+'%'}if(e.target.id==='lgW'){const v=+e.target.value,pv=$('#lgPv'),lb=$('#lgV');if(pv)pv.style.width=v+'mm';if(lb)lb.textContent=v+' มม.'}});
 document.addEventListener('change',e=>{
   if(e.target.id==='lgF'){const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>15e6){toast('ไฟล์ใหญ่เกินไป');return}const rd=new FileReader();rd.onload=()=>{logoSrc=rd.result;logoCrop(logoSrc)};rd.readAsDataURL(f);return}
   if(e.target.id==='lgM'){const c=cfg(),src=c.logoO||logoSrc;if(src)setLogo(src,e.target.value);else toast('อัปโหลดโลโก้ใหม่อีกครั้ง เพื่อเปลี่ยนแบบ');return}
+  if(e.target.id==='cBS'){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{bSize:+e.target.value}));toast('ตั้งขนาดตัวหนังสือ '+e.target.value+'% — กดทดสอบพิมพ์เพื่อดู');return}
   if(e.target.id==='cBF'){const f=e.target.value,pv=$('#bfPv');fontLink(f);if(pv)pv.style.fontFamily=(f?'"'+f+'",':'')+'Tahoma,sans-serif';put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{bFont:f}));toast('เปลี่ยนฟอนต์บิลแล้ว');return}
   if(e.target.id==='lgW'){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{logoW:+e.target.value}));return}
   if(e.target.id==='rF'||e.target.id==='rT'){S.rep[e.target.id==='rF'?'from':'to']=e.target.value;S.pend=false;render()}
