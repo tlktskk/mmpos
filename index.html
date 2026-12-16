@@ -47,8 +47,8 @@ header{background:var(--top);color:#fff;position:sticky;top:0;z-index:5}
 .shops{display:flex;gap:4px;background:#2c2f34;border-radius:12px;padding:4px;overflow-x:auto}
 .shops button{border:0;background:none;color:#c9ced6;padding:8px 14px;border-radius:9px;min-height:40px;cursor:pointer;white-space:nowrap}
 .shops button.on{background:#fff;color:#16181c;font-weight:700}
-nav{display:flex;gap:2px;padding:0 max(3vw,14px);overflow-x:auto;border-top:1px solid #33373d}
-nav button{border:0;background:none;color:#b8bec7;padding:12px 14px;min-height:46px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+nav{display:flex;gap:2px;padding:0 max(3vw,14px);overflow-x:auto;border-top:1px solid #33373d;-webkit-overflow-scrolling:touch;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+nav button{flex:0 0 auto;border:0;background:none;color:#b8bec7;padding:12px 14px;min-height:46px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
 nav button.on{color:#fff;border-bottom-color:var(--acc);font-weight:700}
 @keyframes obl{50%{filter:brightness(1.25)}}.oban{display:block;width:100%;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:18px;padding:12px 16px;cursor:pointer;animation:obl 1.2s infinite}
 .oo{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.oo.new{border:2px solid var(--acc)}.oo h3{margin:0;font-size:20px;display:flex;gap:8px;justify-content:space-between}.oo ul{margin:8px 0;padding-left:20px}.oo .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -411,6 +411,7 @@ function top(){
   const el=$('#sync');el.className='sync '+m[0];el.lastElementChild.textContent=m[1];
   if(cfg().pinH&&S.unlocked)$('#nav').insertAdjacentHTML('beforeend','<button data-act="lock" style="margin-left:auto">ล็อกหน้าผู้จัดการ</button>');
   if(KDS())$('#nav').innerHTML=`<button class="on">🍳 จอครัว${k?`<span class="badge">${k}</span>`:''}</button><button data-act="kso">🚫 เมนูหมด</button><button data-act="kfs">⛶ เต็มจอ</button><button data-act="beeptest">🔊 ทดสอบเสียง</button><button data-act="kdsx" style="margin-left:auto">ออกจากโหมดจอครัว</button>`;
+  {const n=$('#nav'),a=n&&n.querySelector('.on');if(a&&n.scrollWidth>n.clientWidth){const x=a.offsetLeft-(n.clientWidth-a.offsetWidth)/2;n.scrollLeft=Math.max(0,x)}}
 }
 
 /* ---------- หน้าโต๊ะ ---------- */
