@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mm-open"
+description = "Enables the mm_open command without any pre-configured scope."
+commands.allow = ["mm_open"]
+
+[[permission]]
+identifier = "deny-mm-open"
+description = "Denies the mm_open command without any pre-configured scope."
+commands.deny = ["mm_open"]

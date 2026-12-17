@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mm-print-page"
+description = "Enables the mm_print_page command without any pre-configured scope."
+commands.allow = ["mm_print_page"]
+
+[[permission]]
+identifier = "deny-mm-print-page"
+description = "Denies the mm_print_page command without any pre-configured scope."
+commands.deny = ["mm_print_page"]

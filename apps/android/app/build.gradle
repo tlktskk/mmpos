@@ -1,0 +1,43 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.mummao.mmpos'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.mummao.mmpos'
+        minSdk 24
+        targetSdk 35
+        versionCode Integer.parseInt(System.getenv('MMPOS_VERSION_CODE') ?: '1')
+        versionName System.getenv('MMPOS_VERSION_NAME') ?: '1.0'
+    }
+
+    // Sideload signing key (see apps/README.md). Every build is signed with the same key,
+    // so a new APK installs over the old one and keeps the shop's settings.
+    signingConfigs {
+        sideload {
+            storeFile file('../mmpos-sideload.jks')
+            storePassword 'mmpos-sideload'
+            keyAlias 'mmpos'
+            keyPassword 'mmpos-sideload'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.sideload
+        }
+        debug { signingConfig signingConfigs.sideload }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    // bridge.js is shared with the iOS and desktop apps
+    sourceSets { main { assets.srcDirs += ['../../shared'] } }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+}

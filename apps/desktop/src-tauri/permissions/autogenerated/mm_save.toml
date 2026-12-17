@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mm-save"
+description = "Enables the mm_save command without any pre-configured scope."
+commands.allow = ["mm_save"]
+
+[[permission]]
+identifier = "deny-mm-save"
+description = "Denies the mm_save command without any pre-configured scope."
+commands.deny = ["mm_save"]
