@@ -320,8 +320,10 @@ function stationRun(){clearTimeout(stT);stT=setTimeout(()=>{
     if(b.status==='paid'&&b.wantR&&b.paidAt>=since&&!done.has('r'+b.id)){add.push('r'+b.id);const snap=JSON.parse(JSON.stringify(b));PQ.push(()=>printReceipt(snap))}
     const q=b.preq;if(q&&q.at>=since&&!done.has('q'+b.id+q.at)){add.push('q'+b.id+q.at);const snap=JSON.parse(JSON.stringify(b));PQ.push(()=>q.t==='r'?printReceipt(snap):q.t==='c'?printCheck(snap):printKitchen(snap,snap.items.filter(i=>q.only?i.kitchen&&i.status==='sent':true)))}
   });
+  {const t=cfg().ptest;if(t&&t.at>=since&&!done.has('t'+t.at)){add.push('t'+t.at);PQ.push(()=>testSlip(t.from))}}
   if(add.length){LS.set('rpos_pd',[...done,...add].slice(-600));pqRun()}
 },400)}
+function testSlip(from){const c=cfg();printHTML(slipHead(c)+'<div class="c">ทดสอบเครื่องพิมพ์</div>'+(from?'<div class="c">สั่งจาก '+esc(from)+'</div>':'')+'<div class="c">'+dt(Date.now())+'</div><div class="hr"></div><div class="c">'+esc(c.footer)+'</div>')}
 /* สั่งพิมพ์: ถ้ามีเครื่องพิมพ์หลักเป็นเครื่องอื่น ส่งคำขอพิมพ์ไปที่นั่นแทน */
 function reqPrint(b,t,only,local){if(!viaStation()){local();return}b.preq={t,at:Date.now(),only:!!only};put(b,true);toast('ส่งไปพิมพ์ที่'+(cfg().stationName||'เครื่องพิมพ์หลัก')+'แล้ว')}
 /* พิมพ์ตรงเข้าเครื่องพิมพ์ผ่าน "ตัวช่วยพิมพ์ mmPOS" (โปรแกรมเล็กบนคอม ฟังที่ localhost:9123) */
@@ -1242,7 +1244,9 @@ const A={
   async logodel(){if(await ask('ลบโลโก้ออกจากหัวบิล?','ลบ')){const c=Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{});delete c.logo;delete c.logoSrc;delete c.logoO;delete c.logoR;delete c.logoC;put(c)}},
   stset(){if(!S.sb||S.cs!=='online'){toast('ต้องออนไลน์ (ล็อกอินซิงก์) ก่อน จึงจะตั้งเครื่องพิมพ์หลักได้');return}LS.set('rpos_stSince',Date.now());LS.set('rpos_pd',[]);put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{station:DEV,stationName:devName()}));toast('ตั้งเครื่องนี้เป็นเครื่องพิมพ์หลักแล้ว')},
   stoff(){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{station:'',stationName:''}));toast('ยกเลิกเครื่องพิมพ์หลักแล้ว — ทุกเครื่องพิมพ์เอง')},
-  testprint(){const c=cfg();printHTML(slipHead(c)+'<div class="c">ทดสอบเครื่องพิมพ์</div><div class="c">'+dt(Date.now())+'</div><div class="hr"></div><div class="c">'+esc(c.footer)+'</div>')},
+  testprint(){if(viaStation()){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{ptest:{at:Date.now(),from:devName()}}),true);toast('ส่งทดสอบพิมพ์ไปที่'+(cfg().stationName||'เครื่องพิมพ์หลัก')+'แล้ว');return}
+    if(/iPhone|iPad|Android/.test(navigator.userAgent)&&!cfg().station){toast('มือถือพิมพ์ใบเสร็จตรงไม่ได้ — ตั้งคอมที่ต่อเครื่องพิมพ์เป็น "เครื่องพิมพ์หลัก" ก่อน แล้วมือถือจะส่งไปพิมพ์ที่คอมให้');return}
+    testSlip()},
   cloudsave(){const u=$('#kU').value.trim().replace(/\/$/,''),k=$('#kK').value.trim();if(!/^https:\/\//.test(u)||!k){toast('ใส่ URL (https://…) และ key');return}LS.set('rpos_cloud',{url:u,key:k});S.sb=null;S.chan=null;cloudStart()},
   async cloudoff(){if(!await ask('เลิกเชื่อมคลาวด์? ข้อมูลที่อยู่ในเครื่องนี้ยังอยู่ครบ','เลิกเชื่อม'))return;try{S.sb&&S.chan&&S.sb.removeChannel(S.chan)}catch(e){}LS.set('rpos_cloud',{off:true});S.sb=null;S.chan=null;S.cs='local';render()},
   async login(){const{error}=await S.sb.auth.signInWithPassword({email:$('#lE').value.trim(),password:$('#lP').value});if(error){S.cs='login';S.err=error.message;render();return}S.err='';try{await pull()}catch(e){S.cs='err';S.err=e.message;render()}},
