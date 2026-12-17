@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mmpos-web",
+  "description": "Lets the mmPOS web page use direct printing, saving files and opening links.",
+  "windows": ["main"],
+  "remote": { "urls": ["https://tlktskk.github.io/mmpos/*", "https://tlktskk.github.io/mmpos"] },
+  "permissions": ["allow-mm-print", "allow-mm-print-page", "allow-mm-save", "allow-mm-open", "allow-mm-awake"]
+}
