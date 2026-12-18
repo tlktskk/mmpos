@@ -23,6 +23,8 @@ Run it by hand with "release" ticked to put the files on the Releases page.
 **iPhone / iPad:** open the site in Safari → Share → Add to Home Screen. (A native iOS app needs a
 Mac with Xcode and a paid Apple Developer account to install for more than 7 days.)
 
-**Android signing key:** `android/mmpos-sideload.jks` (password `mmpos-sideload`) signs every APK, so
-a new APK installs over the old one and keeps the shop's settings. It is only for installing the APK
-directly; it is not meant for the Play Store.
+**Android signing key:** kept out of the repo. GitHub Actions reads it from two repository secrets:
+`MMPOS_KEYSTORE_BASE64` (the .jks file, base64) and `MMPOS_KEYSTORE_PASSWORD` (alias `mmpos`, same
+password for store and key). Every APK is signed with it, so a new APK installs over the old one and
+keeps the shop's settings. For a local build set `MMPOS_KEYSTORE_FILE` and `MMPOS_KEYSTORE_PASSWORD`.
+Never commit a .jks file or a password. The old `mmpos-sideload` key was public and is retired.

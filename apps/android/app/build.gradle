@@ -12,22 +12,27 @@ android {
         versionName System.getenv('MMPOS_VERSION_NAME') ?: '1.0'
     }
 
-    // Sideload signing key (see apps/README.md). Every build is signed with the same key,
-    // so a new APK installs over the old one and keeps the shop's settings.
+    // Release signing key (see apps/README.md). The key and its password are NOT in the repo:
+    // they come from environment variables (GitHub Actions secrets, or set them yourself
+    // for a local build). Every release is signed with the same key, so a new APK installs
+    // over the old one and keeps the shop's settings.
+    def ksFile = System.getenv('MMPOS_KEYSTORE_FILE')
+    def ksPass = System.getenv('MMPOS_KEYSTORE_PASSWORD')
     signingConfigs {
-        sideload {
-            storeFile file('../mmpos-sideload.jks')
-            storePassword 'mmpos-sideload'
-            keyAlias 'mmpos'
-            keyPassword 'mmpos-sideload'
+        if (ksFile && ksPass) {
+            release {
+                storeFile file(ksFile)
+                storePassword ksPass
+                keyAlias 'mmpos'
+                keyPassword ksPass
+            }
         }
     }
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.sideload
+            if (ksFile && ksPass) signingConfig signingConfigs.release
         }
-        debug { signingConfig signingConfigs.sideload }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
