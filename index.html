@@ -58,7 +58,8 @@ nav button.on{color:#fff;border-bottom-color:var(--acc);font-weight:700}
 .cbox{margin-top:6px;font-size:14px;background:var(--busy);border-radius:8px;padding:6px 10px}
 .btn:disabled{opacity:.35;cursor:default}
 nav .badge{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;font-size:13px;margin-left:4px}
-.sync{font-size:13px;color:#c9ced6;display:flex;align-items:center;gap:6px;margin-left:auto}.thm{font:inherit;font-size:13px;color:#e6e9ee;background:#2a2e34;border:1px solid #3a3f47;border-radius:999px;padding:5px 11px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin-left:6px;white-space:nowrap}.thm span{font-size:15px;line-height:1}
+.sync{font-size:13px;color:#c9ced6;display:flex;align-items:center;gap:6px;margin-left:auto}/* pax */.paxg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.paxg .btn{min-height:54px;font-size:20px;font-weight:700}.btn.paxq{border-color:var(--acc);color:var(--acc)}
+.thm{font:inherit;font-size:13px;color:#e6e9ee;background:#2a2e34;border:1px solid #3a3f47;border-radius:999px;padding:5px 11px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin-left:6px;white-space:nowrap}.thm span{font-size:15px;line-height:1}
 .sync b{width:9px;height:9px;border-radius:50%;background:#8a9099;display:inline-block}
 .sync.online b{background:#4cc985}.sync.err b{background:var(--acc)}.sync.busy b{background:var(--yolk)}
 </style>
@@ -383,16 +384,16 @@ function slipHead(c){return `${okLogo(c.logo)?`<img class="logo" src="${c.logo}"
 function slipItems(b){return b.items.map(i=>`<div class="l"><span>${i.qty} ${esc(i.name)}${i.note?' ('+esc(i.note)+')':''}</span><span>${fm(i.price*i.qty)}</span></div>`).join('')}
 function printReceipt(b){
   const c=cfg(b.shop);
-  printHTML(slipHead(c)+`<div class="c">ใบเสร็จรับเงิน</div><div class="l"><span>เลขที่ ${esc(b.no)}</span><span>${esc(tLabel(b.table))}</span></div><div>${dt(b.paidAt)}</div>${custSlip(b)}<div class="hr"></div>${slipItems(b)}<div class="hr"></div>
+  printHTML(slipHead(c)+`<div class="c">ใบเสร็จรับเงิน</div><div class="l"><span>เลขที่ ${esc(b.no)}</span><span>${esc(tLabel(b.table))}${paxTxt(b)}</span></div><div>${dt(b.paidAt)}</div>${custSlip(b)}<div class="hr"></div>${slipItems(b)}<div class="hr"></div>
   <div class="l"><span>รวม</span><span>${fm(sub(b))}</span></div>${b.disc?`<div class="l"><span>ส่วนลด</span><span>-${fm(b.disc)}</span></div>`:''}
   <div class="l big"><span>สุทธิ</span><span>${fm(b.total)}</span></div><div class="l"><span>${b.pay==='qr'?'โอน/พร้อมเพย์':'เงินสด'}</span><span>${fm(b.recv||b.total)}</span></div>${b.pay==='cash'&&b.recv>b.total?`<div class="l"><span>เงินทอน</span><span>${fm(b.recv-b.total)}</span></div>`:''}
   <div class="hr"></div><div class="c">${esc(c.footer)}</div>`,{drawer:b.pay==='cash'});
 }
 function printCheck(b){
   const c=cfg(),s=sub(b),img=(c.mqr||c.promptpay)?qrData(ppPayload(c.mqr||c.promptpay,s)):null;
-  printHTML(slipHead(c)+`<div class="c">ใบแจ้งค่าอาหาร (ยังไม่ใช่ใบเสร็จ)</div><div class="l"><span>${esc(tLabel(b.table))}</span><span>${dt(Date.now())}</span></div>${custSlip(b)}<div class="hr"></div>${slipItems(b)}<div class="hr"></div><div class="l big"><span>ยอดรวม</span><span>${fm(s)}</span></div>${img?`<img class="qr" src="${img}" alt=""><div class="c">สแกนจ่ายพร้อมเพย์</div>`:''}`);
+  printHTML(slipHead(c)+`<div class="c">ใบแจ้งค่าอาหาร (ยังไม่ใช่ใบเสร็จ)</div><div class="l"><span>${esc(tLabel(b.table))}${paxTxt(b)}</span><span>${dt(Date.now())}</span></div>${custSlip(b)}<div class="hr"></div>${slipItems(b)}<div class="hr"></div><div class="l big"><span>ยอดรวม</span><span>${fm(s)}</span></div>${img?`<img class="qr" src="${img}" alt=""><div class="c">สแกนจ่ายพร้อมเพย์</div>`:''}`);
 }
-function printKitchen(b,items){printHTML(`<div class="c big">ครัว · ${esc(tLabel(b.table))}</div><div class="c">${dt(Date.now())}</div>${custSlip(b,1)}<div class="hr"></div>${items.map(i=>`<div class="k"><b>${i.qty} ×</b> ${esc(i.name)}${i.note?`<div>  → ${esc(i.note)}</div>`:''}</div>`).join('')}<div class="hr"></div>`)}
+function printKitchen(b,items){printHTML(`<div class="c big">ครัว · ${esc(tLabel(b.table))}${paxTxt(b)}</div><div class="c">${dt(Date.now())}</div>${custSlip(b,1)}<div class="hr"></div>${items.map(i=>`<div class="k"><b>${i.qty} ×</b> ${esc(i.name)}${i.note?`<div>  → ${esc(i.note)}</div>`:''}</div>`).join('')}<div class="hr"></div>`)}
 
 /* ---------- ส่วนหัว ---------- */
 const KDS=()=>{try{return localStorage.rpos_kds==='1'}catch(e){return false}};
@@ -424,7 +425,7 @@ function top(){
 function vTables(){
   const c=cfg(),open=openBills().sort((a,b)=>a.openedAt-b.openedAt),byT={};
   open.forEach(b=>{if(!byT[b.table])byT[b.table]=b});
-  const tile=(t,b,extra='')=>b?`<button class="tile busy ${extra}" data-act="bill" data-v="${b.id}"><b>${esc(t)}</b><small>${mins(b.openedAt)} · ${nItems(b)} ชิ้น${pendN(b)?` · <em>ยังไม่ส่งครัว ${pendN(b)}</em>`:''}</small><span class="amt">฿${fm(sub(b))}</span></button>`
+  const tile=(t,b,extra='')=>b?`<button class="tile busy ${extra}" data-act="bill" data-v="${b.id}"><b>${esc(t)}</b><small>${mins(b.openedAt)}${+b.pax?' · '+b.pax+' คน':''} · ${nItems(b)} ชิ้น${pendN(b)?` · <em>ยังไม่ส่งครัว ${pendN(b)}</em>`:''}</small><span class="amt">฿${fm(sub(b))}</span></button>`
     :`<button class="tile" data-act="table" data-v="${esc(t)}"><b>${esc(t)}</b><small>ว่าง</small></button>`;
   const others=open.filter(b=>(b.table||b.items.length)&&(!c.tables.includes(b.table)||byT[b.table]!==b));
   const total=open.reduce((a,b)=>a+sub(b),0);
@@ -441,9 +442,17 @@ function vSell(){
 }
 function nextOrder(msg){S.bill=null;S.view='sell';S.q='';if(msg)toast(msg);render()}
 function newBill(table){const b={id:uid(),kind:'bill',table,items:[],status:'open',openedAt:Date.now()};put(b,true);S.bill=b.id;S.view='bill';S.q='';render()}
-function leaveBill(){const b=S.docs[S.bill];if((S.view==='bill'||S.view==='sell')&&b&&b.status==='open'&&!b.items.length){if(b._u)del(b);else delete S.docs[b.id]}}
+function leaveBill(){const b=S.docs[S.bill];if((S.view==='bill'||S.view==='sell')&&b&&b.status==='open'&&!b.items.length&&!b.pax){if(b._u)del(b);else delete S.docs[b.id]}}
 
 /* ---------- ออเดอร์ออนไลน์ (ลูกค้าสั่งผ่าน order.html) ---------- */
+const isDine=t=>!!t&&!/^(กลับบ้าน|รับเอง ·|ส่ง ·)/.test(t);const paxTxt=b=>b&&+b.pax?' · '+b.pax+' คน':'';
+function paxModal(){const b=S.docs[S.bill];if(!b)return;const n=+b.pax||0;
+  modal(`<h2>จำนวนลูกค้า · ${esc(tLabel(b.table))}</h2><div class="paxg">${Array.from({length:12},(_,i)=>`<button class="btn${n===i+1?' pri':''}" data-p="${i+1}">${i+1}</button>`).join('')}</div><div class="row" style="margin-top:10px"><input id="pN" type="number" inputmode="numeric" min="1" max="200" placeholder="มากกว่า 12 พิมพ์ตรงนี้" value="${n>12?n:''}" style="flex:1"><button class="btn" id="pOK">ตกลง</button></div><div class="acts">${n?'<button class="btn" id="pX">ไม่ระบุ</button>':''}<button class="btn" id="mC">ข้าม</button></div>`,m=>{
+    const set=v=>{v=Math.min(200,Math.max(0,Math.round(+v||0)));if(v)b.pax=v;else delete b.pax;close();put(b)};
+    m.querySelector('#mC').onclick=close;m.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>set(x.dataset.p));
+    m.querySelector('#pOK').onclick=()=>set(m.querySelector('#pN').value);m.querySelector('#pN').onkeydown=e=>{if(e.key==='Enter')set(e.target.value)};
+    const px=m.querySelector('#pX');if(px)px.onclick=()=>set(0)});
+}
 const tLabel=t=>!t?'ยังไม่เลือกโต๊ะ':/^(กลับบ้าน|รับเอง ·|ส่ง ·|จอง ·)/.test(t)?t:'โต๊ะ '+t;
 const ooNew=()=>list('oorder').filter(o=>o.status==='new');
 const ORDER_URL=()=>'https://mummao.github.io/';
@@ -709,7 +718,7 @@ function vBill(){
   return `<div class="pos"><div class="mside"><div class="row">${S.view==='sell'?`<button class="btn" data-act="tab" data-v="tables">โต๊ะที่เปิดอยู่ (${openBills().filter(x=>x.items.length&&x.id!==b.id).length})</button>`:'<button class="btn" data-act="back">← โต๊ะ</button>'}<input id="msearch" placeholder="ค้นหาเมนู" value="${esc(S.q)}" style="flex:1;min-width:140px"></div>
   <div class="cats"><button data-act="cat" data-v="" class="${S.cat?'':'on'}">ทั้งหมด</button>${cats.map(c=>`<button data-act="cat" data-v="${esc(c)}" class="${S.cat===c?'on':''}">${esc(c)}</button>`).join('')}</div>
   <div class="mgrid pp" id="mgrid">${menuGrid()}</div></div>
-  <div class="bside" id="billp"><div class="bhead row"><div><h2 style="margin:0">${b.table?esc(tLabel(b.table)):'<span style="color:var(--acc)">ยังไม่เลือกโต๊ะ</span>'}</h2><small class="muted">เปิด ${hm(b.openedAt)} · ${mins(b.openedAt)}${b.src==='online'?' · <b style="color:var(--acc)">ออนไลน์</b>':''}</small>${custBox(b)}</div><span class="sp"></span><button class="btn sm ${b.table?'':'pri'}" data-act="move">${b.table?'ย้ายโต๊ะ':'เลือกโต๊ะ'}</button><button class="btn sm danger" data-act="cancelbill">ยกเลิกบิล</button></div>
+  <div class="bside" id="billp"><div class="bhead row"><div><h2 style="margin:0">${b.table?esc(tLabel(b.table)):'<span style="color:var(--acc)">ยังไม่เลือกโต๊ะ</span>'}</h2><small class="muted">เปิด ${hm(b.openedAt)} · ${mins(b.openedAt)}${b.src==='online'?' · <b style="color:var(--acc)">ออนไลน์</b>':''}</small>${custBox(b)}</div><span class="sp"></span>${isDine(b.table)?`<button class="btn sm${+b.pax?'':' paxq'}" data-act="pax">👥 ${+b.pax?b.pax+' คน':'กี่คน?'}</button>`:''}<button class="btn sm ${b.table?'':'pri'}" data-act="move">${b.table?'ย้ายโต๊ะ':'เลือกโต๊ะ'}</button><button class="btn sm danger" data-act="cancelbill">ยกเลิกบิล</button></div>
   <div class="blist">${b.items.length?b.items.map((i,x)=>`<div class="bit"><div><div class="nm" data-act="note" data-v="${x}">${esc(i.name)}<span class="st ${i.status}">${st[i.status]}</span></div>${i.note?`<div class="nt">${esc(i.note)}</div>`:''}<small class="muted">฿${fm(i.price)} · แตะชื่อเพื่อใส่หมายเหตุ</small></div>
   <div style="text-align:right"><div class="qty"><button data-act="dec" data-v="${x}" aria-label="ลด">−</button><b>${i.qty}</b><button data-act="inc" data-v="${x}" aria-label="เพิ่ม">+</button></div><div class="num" style="margin-top:4px;font-weight:700">${fm(i.price*i.qty)}</div></div></div>`).join(''):'<div class="empty">แตะเมนูทางซ้ายเพื่อเพิ่มรายการ</div>'}</div>
   <div class="bfoot"><div class="tot"><span>รวม</span><span class="num">฿${fm(s)}</span></div><div class="bacts">
@@ -1040,7 +1049,7 @@ function vReport(){
   return `<section class="band"><div class="row"><h1>รายงานยอดขาย</h1><span class="sp"></span>
   <div class="cats" style="margin:0">${[['today','วันนี้'],['yest','เมื่อวาน'],['7d','7 วัน'],['month','เดือนนี้'],['custom','กำหนดเอง']].map(([v,t])=>`<button data-act="range" data-v="${v}" class="${r.range===v?'on':''}">${t}</button>`).join('')}</div></div>
   ${r.range==='custom'?`<div class="row" style="margin-top:10px"><input type="date" id="rF" value="${r.from}" style="width:auto"> ถึง <input type="date" id="rT" value="${r.to}" style="width:auto"></div>`:''}
-  <div class="kpis"><div class="card kpi"><small>ยอดขายสุทธิ</small><b>฿${fm(d.sum)}</b><small>${d.bs.length} บิล · เฉลี่ย ฿${fm(d.bs.length?Math.round(d.sum/d.bs.length):0)}</small></div>
+  <div class="kpis"><div class="card kpi"><small>ยอดขายสุทธิ</small><b>฿${fm(d.sum)}</b><small>${d.bs.length} บิล · เฉลี่ย ฿${fm(d.bs.length?Math.round(d.sum/d.bs.length):0)}</small></div>${(()=>{const pb=d.bs.filter(b=>+b.pax>0),p=pb.reduce((a,b)=>a+(+b.pax),0);return p?`<div class="card kpi"><small>ลูกค้าทานที่ร้าน</small><b>${p} คน</b><small>เฉลี่ย ฿${fm(Math.round(pb.reduce((a,b)=>a+(+b.total||0),0)/p))} / คน</small></div>`:''})()}
   <div class="card kpi"><small>เงินสด / โอน</small><b>฿${fm(d.cash)}</b><small>โอน/QR ฿${fm(d.sum-d.cash)}</small></div>
   <div class="card kpi"><small>ต้นทุนวัตถุดิบ (ประมาณ)</small><b>฿${fm(Math.round(d.cost))}</b><small>กำไรขั้นต้น ฿${fm(Math.round(d.sum-d.cost))}${d.sum?' ('+Math.round((d.sum-d.cost)/d.sum*100)+'%)':''}</small></div>
   <div class="card kpi"><small>ส่วนลดที่ให้</small><b>฿${fm(d.disc)}</b><small>บิลที่ยกเลิก ${voids}</small></div></div>
@@ -1174,7 +1183,8 @@ const A={
     if(LOCKED.includes(v)&&cfg().pinH&&!S.unlocked)pinModal(go);else go()},
   lock(){S.unlocked=false;S.view='tables';render();toast('ล็อกแล้ว')},
   async clearpin(){if(await ask('ลบ PIN? ทุกคนจะเข้าหน้ารายงาน เมนู และตั้งค่าได้','ลบ PIN')){const c=Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{});delete c.pinH;put(c);toast('ลบ PIN แล้ว')}},
-  table(v){newBill(v)},
+  table(v){newBill(v);paxModal()},
+  pax(){paxModal()},
   bill(v){S.bill=v;S.view='bill';S.q='';render()},
   takeaway(){const n=openBills().filter(b=>/^กลับบ้าน/.test(b.table)).length+1;newBill('กลับบ้าน '+n)},
   back(){leaveBill();S.view='tables';render()},
