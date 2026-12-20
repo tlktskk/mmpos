@@ -281,6 +281,14 @@ function toast(t){const d=document.createElement('div');d.className='toast';d.te
 function modal(h,mount){const m=$('#modal');m.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+h+'</div>';m.hidden=false;mount&&mount(m);const f=m.querySelector('[autofocus]');f&&f.focus()}
 function close(){const m=$('#modal');m.hidden=true;m.innerHTML=''}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')close()});
+document.addEventListener('change',async e=>{if(e.target.id!=='oBi')return;const f=e.target.files[0],st=$('#oBs');e.target.value='';if(!f)return;
+  if(!S.sb||S.cs==='login'||S.cs==='err'){toast('ต้องล็อกอินคลาวด์ก่อน ถึงจะใส่รูปได้');return}
+  st.textContent='กำลังย่อและอัปโหลด…';
+  try{const bm=await createImageBitmap(f),k=Math.min(1,1400/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);
+    const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.82)),path='banner-'+S.shop+'.jpg';
+    const {error}=await S.sb.storage.from('menu').upload(path,blob,{upsert:true,contentType:'image/jpeg',cacheControl:'3600'});if(error)throw error;
+    const c=Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{});c.obimg=S.sb.storage.from('menu').getPublicUrl(path).data.publicUrl+'?v='+Date.now();put(c);toast('ใส่รูปแบนเนอร์แล้ว')}
+  catch(err){st.textContent='อัปโหลดไม่สำเร็จ: '+(err.message||err)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)close()});
 function ask(msg,ok='ยืนยัน'){return new Promise(r=>modal(`<p style="font-size:18px">${esc(msg)}</p><div class="acts"><button class="btn" id="aN">ยกเลิก</button><button class="btn pri" id="aY">${esc(ok)}</button></div>`,m=>{m.querySelector('#aN').onclick=()=>{close();r(false)};m.querySelector('#aY').onclick=()=>{close();r(true)}}))}
 let ac,acOut;function beep(){try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume();
@@ -1131,6 +1139,9 @@ function vSettings(){setTimeout(hlpStatus,0);
   <label style="display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="oDl" style="width:22px;min-height:22px" ${c.odeliv!==false?'checked':''}> ให้สั่งให้ร้านไปส่งได้</label>
   <label>หมวดที่ขายออนไลน์ (ไม่ติ๊กเลย = ทุกหมวด)</label><div class="chips" id="oCats">${[...new Set(list('menu').map(m=>m.cat||'อื่นๆ'))].sort((a,b)=>a.localeCompare(b,'th')).map(x=>`<label style="display:flex;gap:6px;align-items:center;color:var(--ink);margin:0 10px 4px 0"><input type="checkbox" value="${esc(x)}" style="width:20px;min-height:20px" ${(c.ocats||[]).includes(x)?'checked':''}> ${esc(x)}</label>`).join('')}</div>
   <label for="oNt">ข้อความถึงลูกค้า (เช่น ค่าส่ง เขตที่ส่ง เวลาเปิด)</label><input id="oNt" maxlength="200" value="${esc(c.onote||'')}" placeholder="เช่น ส่งฟรีในเขตเทศบาล นอกเขตค่าส่ง 20 บาท">
+  <label for="oHr">เวลาเปิดร้าน (แสดงในหน้าสั่ง)</label><input id="oHr" maxlength="80" value="${esc(c.ohours||'')}" placeholder="เช่น ทุกวัน 10:00–21:00 · หยุดวันพุธ">
+  <label for="oBn">แบนเนอร์โปรโมชั่น (ข้อความบนสุดของหน้าสั่ง · เว้นว่าง = ไม่แสดง)</label><textarea id="oBn" rows="2" maxlength="160" placeholder="เช่น โปรวันนี้! ข้าวผัดกุ้ง ลด 10 บาท">${esc(c.obanner||'')}</textarea>
+  <label>รูปแบนเนอร์ (แนวนอน ไม่บังคับ)</label><div class="row" style="flex-wrap:wrap;gap:8px">${c.obimg?`<img src="${esc(c.obimg)}" alt="" style="height:64px;border-radius:8px;max-width:220px;object-fit:cover">`:''}<label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">${c.obimg?'เปลี่ยนรูป':'เลือกรูป'}<input type="file" id="oBi" accept="image/*" hidden></label>${c.obimg?'<button class="btn" data-act="obdel">ลบรูป</button>':''}<small class="muted" id="oBs"></small></div>
   <p style="word-break:break-all"><a href="${esc(ORDER_URL())}" target="_blank" rel="noopener">${esc(ORDER_URL())}</a></p>
   <div class="acts"><button class="btn" data-act="oocopy">คัดลอกลิงก์</button><button class="btn" data-act="ooqr">พิมพ์ QR ทุกโต๊ะ</button><button class="btn pri" data-act="oosave">บันทึก</button></div>
   <details style="margin-top:10px"><summary class="muted">ติดตั้งครั้งแรก (ทำครั้งเดียว)</summary><p class="muted">Supabase → SQL Editor → วางโค้ดนี้ → Run</p><button class="btn" data-act="oosql">คัดลอก SQL สั่งออนไลน์</button></details></div>
@@ -1206,7 +1217,8 @@ const A={
   rcopy(){navigator.clipboard.writeText(RIDER_URL()).then(()=>toast('คัดลอกลิงก์ไรเดอร์แล้ว'),()=>toast('คัดลอกไม่ได้'))},
   oocopy(){navigator.clipboard.writeText(ORDER_URL()).then(()=>toast('คัดลอกลิงก์แล้ว'),()=>toast('คัดลอกไม่ได้'))},
   oosql(){navigator.clipboard.writeText(OSQL).then(()=>toast('คัดลอก SQL แล้ว'),()=>toast('คัดลอกไม่ได้'))},
-  oosave(){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{online:$('#oOn').checked,opick:$('#oPk').checked,odeliv:$('#oDl').checked,odine:$('#oDn').checked,onote:$('#oNt').value.trim().slice(0,200),ocats:[...document.querySelectorAll('#oCats input:checked')].map(x=>x.value)}));toast('บันทึกแล้ว')},
+  obdel(){const c=Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{});delete c.obimg;put(c);toast('ลบรูปแบนเนอร์แล้ว')},
+  oosave(){put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{online:$('#oOn').checked,opick:$('#oPk').checked,odeliv:$('#oDl').checked,odine:$('#oDn').checked,onote:$('#oNt').value.trim().slice(0,200),ohours:$('#oHr').value.trim().slice(0,80),obanner:$('#oBn').value.trim().slice(0,160),ocats:[...document.querySelectorAll('#oCats input:checked')].map(x=>x.value)}));toast('บันทึกแล้ว')},
   send(){needT(()=>{const b=S.docs[S.bill];sendKitchen(b,S.view==='sell');if(S.view==='sell')nextOrder('ส่งครัวแล้ว · '+tLabel(b.table))})},
   hold(){needT(()=>{const b=S.docs[S.bill];nextOrder('พักบิล '+tLabel(b.table)+' แล้ว')})},
   check(){needT(()=>{const b=S.docs[S.bill];reqPrint(b,'c',0,()=>printCheck(b))})},
