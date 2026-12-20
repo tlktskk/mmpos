@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <style>html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
+<script>(()=>{try{const t=localStorage.getItem("rpos_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}})()</script>
 <script>(()=>{const s=e=>e.preventDefault();document.addEventListener("gesturestart",s,{passive:false});document.addEventListener("gesturechange",s,{passive:false});document.addEventListener("touchmove",e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},{passive:false})})()</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -57,12 +58,13 @@ nav button.on{color:#fff;border-bottom-color:var(--acc);font-weight:700}
 .cbox{margin-top:6px;font-size:14px;background:var(--busy);border-radius:8px;padding:6px 10px}
 .btn:disabled{opacity:.35;cursor:default}
 nav .badge{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;font-size:13px;margin-left:4px}
-.sync{font-size:13px;color:#c9ced6;display:flex;align-items:center;gap:6px;margin-left:auto}
+.sync{font-size:13px;color:#c9ced6;display:flex;align-items:center;gap:6px;margin-left:auto}.thm{font:inherit;font-size:13px;color:#e6e9ee;background:#2a2e34;border:1px solid #3a3f47;border-radius:999px;padding:5px 11px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin-left:6px;white-space:nowrap}.thm span{font-size:15px;line-height:1}
 .sync b{width:9px;height:9px;border-radius:50%;background:#8a9099;display:inline-block}
 .sync.online b{background:#4cc985}.sync.err b{background:var(--acc)}.sync.busy b{background:var(--yolk)}
 </style>
 <header>
-  <div class="hd"><span class="brand" role="img" aria-label="mmPOS"><i class="bm"></i><i class="bp"></i></span><div class="shops" id="shops"></div><span class="sync" id="sync"><b></b><span>เครื่องนี้</span></span></div>
+  <div class="hd"><span class="brand" role="img" aria-label="mmPOS"><i class="bm"></i><i class="bp"></i></span><div class="shops" id="shops"></div><span class="sync" id="sync"><b></b><span>เครื่องนี้</span></span><button type="button" class="thm" id="thm" title="เปลี่ยนธีม"></button></div>
+<script>(()=>{const L={"":["◐","อัตโนมัติ"],light:["☀","สว่าง"],dark:["☾","มืด"]},N={"":"light",light:"dark",dark:""},b=document.getElementById("thm");const show=()=>{const t=document.documentElement.dataset.theme||"";b.innerHTML="<span>"+L[t][0]+"</span>"+L[t][1];b.setAttribute("aria-label","ธีม: "+L[t][1]+" (แตะเพื่อเปลี่ยน)")};b.onclick=()=>{const t=N[document.documentElement.dataset.theme||""];if(t)document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;try{t?localStorage.setItem("rpos_theme",t):localStorage.removeItem("rpos_theme")}catch(e){}show()};show()})()</script>
   <nav id="nav"></nav>
 </header>
 
