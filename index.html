@@ -22,7 +22,7 @@
    PICTURE: ผังโต๊ะคือภาพหลัก โต๊ะที่มีลูกค้าเป็นสีไข่แดง
    COLOUR+TYPE: ถ่านเข้ม #1d1f22 / แดงพริก #e2412b / ไข่แดง #f0b400, IBM Plex Sans Thai
    LAYOUT: แถบบนเลือกร้าน+เมนู, งานอยู่ด้านล่างเต็มจอ, บิลอยู่ขวา (มือถือ: อยู่ล่าง) */
-:root{color-scheme:light dark;--bg:light-dark(#eceef1,#121417);--pan:light-dark(#fff,#1c1f24);--ink:light-dark(#16181c,#eef0f3);--mute:light-dark(#5d646e,#9aa3ad);--line:light-dark(#d6dae0,#2e333a);--acc:#e2412b;--yolk:#f0b400;--busy:light-dark(#fff3cc,#3a300c);--ok:light-dark(#17824a,#4cc985);--low:light-dark(#fde7e4,#3b1814);--top:#1d1f22}
+:root{color-scheme:light dark;--bg:light-dark(#eceef1,#121417);--pan:light-dark(#fff,#1c1f24);--ink:light-dark(#16181c,#eef0f3);--mute:light-dark(#5d646e,#9aa3ad);--line:light-dark(#d6dae0,#2e333a);--acc:light-dark(#b3123a,#e8344f);--yolk:#f0b400;--busy:light-dark(#fff3cc,#3a300c);--ok:light-dark(#17824a,#4cc985);--low:light-dark(#fce4ea,#3b1420);--top:#1d1f22}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai","Noto Sans Thai",Tahoma,sans-serif;overflow-x:clip}
@@ -116,7 +116,7 @@ nav .badge{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;fon
 .tk li b{min-width:2ch}.tk li small{display:block;color:var(--acc);font-size:15px}
 .tk li.dn{opacity:.4;text-decoration:line-through}
 .slp{margin:8px 0;padding:10px;border:2px solid #1f6feb;border-radius:12px;background:#eef4ff;display:flex;flex-direction:column;gap:6px}.slp img{max-width:220px;max-height:300px;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:#fff;min-height:60px}
-.slp.ok{border-color:#17824a;background:#e7f6ee;color:#17824a;font-weight:700}.slp.bad{border-color:var(--acc);background:#fde8e5;color:var(--acc)}.slp .okt{color:#17824a;font-weight:600}.slp .wt{color:#b26a00;font-weight:600}
+.slp.ok{border-color:#17824a;background:#e7f6ee;color:#17824a;font-weight:700}.slp.bad{border-color:var(--acc);background:#fce4ea;color:var(--acc)}.slp .okt{color:#17824a;font-weight:600}.slp .wt{color:#b26a00;font-weight:600}
 .tk.cook{border-top-color:var(--blue,#1f6feb)}.tk.cook.late{border-top-color:var(--acc)}
 .tk .tg{display:inline-block;margin:0 14px 4px;padding:0 10px;border-radius:99px;font-size:14px;font-weight:700;background:#e8f0fe;color:#1f6feb}
 .tk .kb{padding:0 12px 12px;display:grid;grid-template-columns:auto 1fr;gap:8px}.tk .kb.one{grid-template-columns:1fr}
@@ -125,7 +125,7 @@ nav .badge{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;fon
 .mbtn.so{filter:grayscale(1);opacity:.55}.mbtn.so small{color:var(--acc)!important;font-weight:700}
 .solist{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-height:60vh;overflow:auto}
 .solist button{min-height:56px;border-radius:12px;border:1px solid var(--line);background:var(--pan);font:inherit;font-size:17px;cursor:pointer;text-align:left;padding:8px 12px}
-.solist button.on{background:#fde8e5;border-color:var(--acc);color:var(--acc);font-weight:700}
+.solist button.on{background:#fce4ea;border-color:var(--acc);color:var(--acc);font-weight:700}
 body.kds header .shops,body.kds header .sync span{display:none}
 body.kds .tk h3{font-size:28px}body.kds .tk li{font-size:25px;padding:14px 8px}body.kds .tk li small{font-size:19px}
 body.kds .tk .btn{min-height:64px;font-size:20px}body.kds .kgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
