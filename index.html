@@ -103,6 +103,13 @@ nav .badge{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;fon
 .bfoot{padding:12px 16px;border-top:1px solid var(--line);display:grid;gap:8px}
 .tot{display:flex;justify-content:space-between;font-size:26px;font-weight:700}
 .bacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bacts .wide{grid-column:1/-1;min-height:56px;font-size:19px}
+#npad{position:fixed;z-index:25;background:var(--pan);border:1px solid var(--line);box-shadow:0 10px 34px rgba(0,0,0,.4);padding:10px 12px 12px;user-select:none;-webkit-user-select:none;touch-action:manipulation}#npad[hidden]{display:none}
+#npad.side{width:256px;top:50%;transform:translateY(-50%);border-radius:16px}#npad.dock{left:0;right:0;bottom:0;border-radius:16px 16px 0 0;padding-bottom:calc(12px + env(safe-area-inset-bottom))}#npad.dock>*{max-width:460px;margin-left:auto;margin-right:auto}
+.nph{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--mute)}.nph button{border:0;background:none;min-width:44px;min-height:36px;cursor:pointer;font-size:17px}
+#npV{font-size:30px;font-weight:700;text-align:right;min-height:44px;padding:0 6px;overflow:hidden;white-space:nowrap}
+.npk{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.npk button{min-height:54px;border:1px solid var(--line);border-radius:11px;background:var(--bg);font-size:23px;font-weight:600;cursor:pointer}.npk button:active{background:var(--line)}.npk .w1{font-size:17px}.npk .w2{grid-column:span 2;background:var(--ok);border-color:var(--ok);color:#fff;font-size:18px}
+#npad.dock .npk button{min-height:46px}
+body.npon #modal{align-items:start;padding-bottom:calc(var(--nph) + 10px)}body.npon .sheet{max-height:calc(100dvh - var(--nph) - 22px)}body.npon{padding-bottom:var(--nph)}
 .iact{display:flex;gap:6px;margin-top:6px}.iact button,.imenu button{border:1px solid var(--line);background:var(--bg);border-radius:9px;min-height:38px;min-width:44px;cursor:pointer;font-size:17px}.iact .on{border-color:var(--acc);color:var(--acc)}
 .imenu{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 0}.imenu button{font-size:15px;padding:6px;min-height:42px}
 .qty .qn{font-weight:700;text-decoration:underline;border:0;background:none;width:auto;min-width:32px;padding:0 4px}
@@ -297,8 +304,8 @@ window.addEventListener('storage',e=>{if(e.key!=='rpos_docs'||!e.newValue)return
 
 /* ---------- ตัวช่วยหน้าจอ ---------- */
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800)}
-function modal(h,mount){const m=$('#modal');m.onkeydown=null;m.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+h+'</div>';m.hidden=false;mount&&mount(m);const f=m.querySelector('[autofocus]');f&&f.focus()}
-function close(){const m=$('#modal');m.onkeydown=null;m.hidden=true;m.innerHTML=''}
+function modal(h,mount){padHide();const m=$('#modal');m.onkeydown=null;m.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+h+'</div>';m.hidden=false;mount&&mount(m);const f=m.querySelector('[autofocus]');f&&f.focus()}
+function close(){padHide();const m=$('#modal');m.onkeydown=null;m.hidden=true;m.innerHTML=''}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')close()});
 document.addEventListener('change',async e=>{if(e.target.id!=='oBi')return;const f=e.target.files[0],st=$('#oBs');e.target.value='';if(!f)return;
   if(!S.sb||S.cs==='login'||S.cs==='err'){toast('ต้องล็อกอินคลาวด์ก่อน ถึงจะใส่รูปได้');return}
@@ -1140,6 +1147,40 @@ function pinModal(ok){
     m.onkeydown=e=>{if(/^\d$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('ลบ')};m.tabIndex=-1;m.focus();
   });
 }
+/* ---------- แป้นตัวเลข: เด้งขึ้นเองทุกช่องที่เป็นตัวเลข (พิมพ์จากคีย์บอร์ดได้ตามปกติ) ---------- */
+const PADQ='input[inputmode=decimal],input[inputmode=numeric],input[type=number],input[data-np]';
+let pdT=null,pdB='',pdN=false,pdC=false;
+function padEl(){let p=$('#npad');if(p)return p;p=document.createElement('div');p.id='npad';p.hidden=true;p.setAttribute('role','group');p.setAttribute('aria-label','แป้นตัวเลข');document.body.appendChild(p);
+  p.addEventListener('pointerdown',e=>e.preventDefault());p.addEventListener('mousedown',e=>e.preventDefault());
+  p.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(b)padKey(b.dataset.pk)});return p}
+function padDraw(){const v=$('#npV');if(v)v.textContent=pdT.type==='password'?'●'.repeat(pdB.length):pdB||'0'}
+function padShow(el){
+  if(!el.dataset.np)el.dataset.np=el.getAttribute('inputmode')||'decimal';el.setAttribute('inputmode','none');
+  if(pdT===el&&!$('#npad').hidden)return;
+  pdT=el;pdB=el.value;pdN=true;pdC=false;const p=padEl(),dot=el.dataset.np!=='numeric',x=el.id==='pD'?'%':dot?'.':'',go=['nmV','pN'].includes(el.id);
+  const lb=el.id==='nmV'?'':el.getAttribute('aria-label')||(el.id&&document.querySelector('label[for="'+el.id+'"]')||{}).textContent||el.placeholder||'';
+  p.innerHTML=`<div class="nph"><small>${esc(lb.slice(0,40))}</small><button data-pk="x" aria-label="ซ่อนแป้นตัวเลข">✕</button></div><div id="npV"></div><div class="npk">${['7','8','9','4','5','6','1','2','3',x,'0','⌫'].map(k=>k?`<button data-pk="${k}"${k==='⌫'?' aria-label="ลบ"':''}>${k}</button>`:'<span></span>').join('')}<button data-pk="c" class="w1">ล้าง</button><button data-pk="ok" class="w2">${go?'บันทึก':'ตกลง'}</button></div>`;
+  p.hidden=false;padDraw();padPos();try{el.select()}catch(e){}}
+function padPos(){const p=$('#npad');if(!p||p.hidden||!pdT)return;const sh=pdT.closest('.sheet'),r=sh&&sh.getBoundingClientRect(),side=innerWidth>=900&&(!r||innerWidth-r.right>=276||r.left>=276);
+  p.className=side?'side':'dock';p.style.left=side&&r?(innerWidth-r.right>=276?Math.min(innerWidth-268,r.right+12):r.left-268)+'px':'';p.style.right=side&&!r?'16px':'';
+  document.body.classList.toggle('npon',!side);document.documentElement.style.setProperty('--nph',side?'0px':p.offsetHeight+'px');if(!side)setTimeout(()=>{if(pdT&&pdT.isConnected)pdT.scrollIntoView({block:'center'})},30)}
+function padHide(){const p=$('#npad'),t=pdT;pdT=null;if(p)p.hidden=true;document.body.classList.remove('npon');if(t&&pdC&&t.isConnected)t.dispatchEvent(new Event('change',{bubbles:true}))}
+function padKey(k){const t=pdT;if(!t)return;
+  if(k==='x'){padHide();return}
+  if(k==='ok'){if(['nmV','pN'].includes(t.id))t.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));else{padHide();t.blur()}return}
+  if(k==='c')pdB='';else if(k==='⌫')pdB=pdN?'':pdB.slice(0,-1);
+  else{let b=pdN?'':pdB;if(k==='.'){if(b.includes('.')&&t.id!=='cIP')return;b=(b||'0')+'.'}else if(k==='%'){if(!b||b.includes('%'))return;b+='%'}else{if(b.includes('%'))return;b=b==='0'&&t.dataset.np!=='numeric'&&t.id!=='cIP'?k:b+k}
+    if(b.length>(t.maxLength>0?t.maxLength:t.id==='cPP'||t.id==='cIP'?20:9))return;pdB=b}
+  pdN=false;pdC=true;t.value=pdB;t.dispatchEvent(new Event('input',{bubbles:true}));if(pdT)padDraw()}
+/* หุบแป้นหลังปล่อยนิ้วแล้วเท่านั้น ไม่งั้นหน้าต่างขยับแล้วกดปุ่มไม่โดน */
+let pdDn=false,pdL=0;function padLate(){clearTimeout(pdL);pdL=setTimeout(()=>{if(pdDn){padLate();return}if(pdT&&document.activeElement!==pdT)padHide()},140)}
+['pointerup','pointercancel'].forEach(n=>document.addEventListener(n,()=>{pdDn=false},true));
+document.addEventListener('pointerdown',e=>{pdDn=true;const i=e.target.closest&&e.target.closest(PADQ);if(i&&!i.dataset.np){i.dataset.np=i.getAttribute('inputmode')||'decimal';i.setAttribute('inputmode','none')}},true);
+document.addEventListener('focusin',e=>{if(e.target.matches&&e.target.matches(PADQ))padShow(e.target);else if(pdT)padLate()});
+document.addEventListener('focusout',()=>padLate());
+document.addEventListener('click',e=>{if(e.target.matches&&e.target.matches(PADQ)&&document.activeElement===e.target)padShow(e.target);else if(pdT&&!pdT.isConnected)padHide()});
+document.addEventListener('input',e=>{if(e.target===pdT&&e.isTrusted){pdB=pdT.value;pdN=false;padDraw()}else if(e.target===pdT&&pdT.value!==pdB&&pdT.type!=='number'){pdB=pdT.value;padDraw()}});
+addEventListener('resize',padPos);
 const SQL=`create table if not exists pos_docs (
   id text primary key,
   shop text,
