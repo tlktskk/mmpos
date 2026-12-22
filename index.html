@@ -407,7 +407,7 @@ function printReceipt(b){
 }
 function printCheck(b){
   const c=cfg(),s=sub(b),img=(c.mqr||c.promptpay)?qrData(ppPayload(c.mqr||c.promptpay,s)):null;
-  printHTML(slipHead(c)+`<div class="c">ใบแจ้งค่าอาหาร (ยังไม่ใช่ใบเสร็จ)</div><div class="l"><span>${esc(tLabel(b.table))}${paxTxt(b)}</span><span>${dt(Date.now())}</span></div>${custSlip(b)}<div class="hr"></div>${slipItems(b)}<div class="hr"></div><div class="l big"><span>ยอดรวม</span><span>${fm(s)}</span></div>${img?`<img class="qr" src="${img}" alt=""><div class="c">สแกนจ่ายพร้อมเพย์</div>`:''}`);
+  printHTML(slipHead(c)+`<div class="c">ใบแจ้งค่าอาหาร</div><div class="l"><span>${esc(tLabel(b.table))}${paxTxt(b)}</span><span>${dt(Date.now())}</span></div>${custSlip(b)}<div class="hr"></div>${slipItems(b)}<div class="hr"></div><div class="l big"><span>ยอดรวม</span><span>${fm(s)}</span></div>${img?`<img class="qr" src="${img}" alt=""><div class="c">สแกนจ่ายพร้อมเพย์</div>`:''}`);
 }
 function printKitchen(b,items){printHTML(`<div class="c big">ครัว · ${esc(tLabel(b.table))}${paxTxt(b)}</div><div class="c">${dt(Date.now())}</div>${custSlip(b,1)}<div class="hr"></div>${items.map(i=>`<div class="k"><b>${i.qty} ×</b> ${esc(i.name)}${i.note?`<div>  → ${esc(i.note)}</div>`:''}</div>`).join('')}<div class="hr"></div>`)}
 
