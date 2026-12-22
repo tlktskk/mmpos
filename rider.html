@@ -44,7 +44,7 @@ ul{margin:8px 0;padding-left:22px}
 <main class="wrap" id="main"><div class="empty">กำลังโหลด…</div></main>
 <div id="sheet" hidden></div>
 <script>
-const CLOUD={url:'https://cxehifcnerpgdbsopgxs.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4ZWhpZmNuZXJwZ2Ric29wZ3hzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MjgwNjMsImV4cCI6MjExMjMwNDA2M30.QTYQtXaUDL5LX0O4ZwFd042rkVsifS19rJd1AgY8c0c'};
+const CLOUD=new URLSearchParams(location.search).get('s')==='s2'?{url:'https://wfyprqennqhzlynpnvld.supabase.co',key:'sb_publishable__xVYL9Iita-aMLiHhIgvBA_E6IsxznL'}:{url:'https://cxehifcnerpgdbsopgxs.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4ZWhpZmNuZXJwZ2Ric29wZ3hzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MjgwNjMsImV4cCI6MjExMjMwNDA2M30.QTYQtXaUDL5LX0O4ZwFd042rkVsifS19rJd1AgY8c0c'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fm=n=>(+n||0).toLocaleString('th-TH',{maximumFractionDigits:2});

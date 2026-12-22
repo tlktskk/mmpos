@@ -193,7 +193,11 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fm=n=>(+n||0).toLocaleString('th-TH',{maximumFractionDigits:2});
 const r3=n=>Math.round((+n||0)*1000)/1000;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('บันทึกในเครื่องไม่ได้ (พื้นที่เต็ม?) — สำรองข้อมูลแล้วล้างบิลเก่า')}}};
+/* หลายร้านในโปรแกรมเดียว: ร้านหลักใช้คีย์เดิม ร้านอื่นแยกที่เก็บข้อมูลในเครื่องด้วยคำนำหน้า */
+const SHOPC={s2:{name:'ร้านที่ 2',url:'https://wfyprqennqhzlynpnvld.supabase.co',key:'sb_publishable__xVYL9Iita-aMLiHhIgvBA_E6IsxznL'}};
+const SH=(()=>{try{const q=new URLSearchParams(location.search).get('shop');if(q!=null){if(SHOPC[q])localStorage.setItem('rpos_shop',q);else localStorage.removeItem('rpos_shop');const u=new URL(location.href);u.searchParams.delete('shop');history.replaceState(null,'',u.pathname+u.search)}const v=localStorage.getItem('rpos_shop');return SHOPC[v]?v:''}catch(e){return ''}})();
+const LK=k=>SH?SH+':'+k:k;
+const LS={get(k,d){try{const v=localStorage.getItem(LK(k));return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(LK(k),JSON.stringify(v))}catch(e){toast('บันทึกในเครื่องไม่ได้ (พื้นที่เต็ม?) — สำรองข้อมูลแล้วล้างบิลเก่า')}}};
 const pad=n=>String(n).padStart(2,'0');
 const dk=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
@@ -250,7 +254,7 @@ function vWelcome(){
 }
 /* ---------- ซิงก์ข้ามเครื่อง (Supabase) ---------- */
 const DEF_CLOUD={url:'https://cxehifcnerpgdbsopgxs.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4ZWhpZmNuZXJwZ2Ric29wZ3hzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MjgwNjMsImV4cCI6MjExMjMwNDA2M30.QTYQtXaUDL5LX0O4ZwFd042rkVsifS19rJd1AgY8c0c'}; /* ค่าเชื่อมคลาวด์ของร้าน (ใส่ตอน deploy) */
-const getCloud=()=>LS.get('rpos_cloud',null)||DEF_CLOUD||{};
+const getCloud=()=>LS.get('rpos_cloud',null)||SHOPC[SH]||DEF_CLOUD||{};
 const SB_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
 const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('โหลดไลบรารีไม่ได้'));document.head.appendChild(s)});
 async function cloudStart(){
@@ -300,7 +304,7 @@ async function push(){
 }
 setInterval(()=>{if(S.sb&&(S.cs==='off'||S.dirty.size))push()},15000);
 function remote(){stationRun();ooAlert();readyAlert();slipAlert();chatAlert();const k=kCount();if(S.view==='kitchen'&&S.lastK>=0&&k>S.lastK){beep();if(KDS())setTimeout(()=>sayTH('มีออเดอร์ใหม่'),1400)}soft()}
-window.addEventListener('storage',e=>{if(e.key!=='rpos_docs'||!e.newValue)return;try{const r=JSON.parse(e.newValue);let ch=false;for(const id in r)ch=merge(r[id])||ch;if(ch)remote()}catch(_){}});
+window.addEventListener('storage',e=>{if(e.key!==LK('rpos_docs')||!e.newValue)return;try{const r=JSON.parse(e.newValue);let ch=false;for(const id in r)ch=merge(r[id])||ch;if(ch)remote()}catch(_){}});
 
 /* ---------- ตัวช่วยหน้าจอ ---------- */
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800)}
@@ -489,7 +493,7 @@ function paxModal(){const b=S.docs[S.bill];if(!b)return;const n=+b.pax||0;
 }
 const tLabel=t=>!t?'ยังไม่เลือกโต๊ะ':/^(กลับบ้าน|รับเอง ·|ส่ง ·|จอง ·)/.test(t)?t:'โต๊ะ '+t;
 const ooNew=()=>list('oorder').filter(o=>o.status==='new');
-const ORDER_URL=()=>'https://mummao.github.io/';
+const ORDER_URL=()=>'https://mummao.github.io/'+(SH?'?s='+SH:'');
 function custSlip(b,k){const c=b.cust;if(!c)return '';const L=[];
   if(c.name||c.phone)L.push(esc([c.name,c.phone].filter(Boolean).join(' · ')));if(c.time)L.push((c.type==='dine'?'มาถึง: ':'มารับ: ')+esc(c.time)+(c.pax?' · '+c.pax+' คน':''));
   if(c.addr&&!k)L.push('ส่ง: '+esc(c.addr));if(c.map&&!k)L.push('มีหมุดแผนที่ในระบบ');if(c.note)L.push('หมายเหตุ: '+esc(c.note));
@@ -574,13 +578,13 @@ function ooReject(o){
 function qrSheet(){
   const c=cfg(),u=ORDER_URL();
   if(typeof QRCode==='undefined'){toast('สร้าง QR ไม่ได้ (ไม่มีอินเทอร์เน็ต?)');return}
-  const cards=[...c.tables.map(t=>({t:'โต๊ะ '+t,s:'สแกนสั่งอาหารได้เลย',u:u+'?t='+encodeURIComponent(t)})),{t:'สั่งกลับบ้าน / ให้ไปส่ง',s:'สแกนเพื่อสั่งออนไลน์',u}];
+  const cards=[...c.tables.map(t=>({t:'โต๊ะ '+t,s:'สแกนสั่งอาหารได้เลย',u:u+(SH?'&':'?')+'t='+encodeURIComponent(t)})),{t:'สั่งกลับบ้าน / ให้ไปส่ง',s:'สแกนเพื่อสั่งออนไลน์',u}];
   const w=window.open('','_blank');if(!w){toast('เปิดหน้าใหม่ไม่ได้ — อนุญาตป๊อปอัปก่อน');return}
   w.document.write(`<!DOCTYPE html><meta charset="utf-8"><title>QR สั่งอาหาร</title><style>body{font-family:"IBM Plex Sans Thai",Tahoma,sans-serif;margin:0}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm;padding:8mm}.c{border:1px dashed #999;border-radius:4mm;padding:5mm;text-align:center;break-inside:avoid}.c img{width:45mm;height:45mm}.c b{display:block;font-size:22pt}.c small{display:block;font-size:11pt}.c i{display:block;font-style:normal;font-size:10pt;color:#555}@media print{.np{display:none}}</style>
   <p class="np" style="padding:8mm 8mm 0"><button onclick="print()" style="font-size:18px;padding:8px 18px">พิมพ์</button> ตัดตามเส้นประ แล้ววางที่โต๊ะ</p><div class="g">${cards.map(x=>`<div class="c"><i>${esc(c.name)}</i><b>${esc(x.t)}</b><img src="${qrData(x.u)}" alt=""><small>${esc(x.s)}</small></div>`).join('')}</div>`);
   w.document.close();
 }
-const RIDER_URL=()=>new URL('rider.html?k='+encodeURIComponent(cfg().rkey||''),location.href.split('#')[0].split('?')[0]).href;
+const RIDER_URL=()=>new URL('rider.html?k='+encodeURIComponent(cfg().rkey||'')+(SH?'&s='+SH:''),location.href.split('#')[0].split('?')[0]).href;
 const OSQL=`-- mmPOS: สั่งออนไลน์ (รันครั้งเดียวใน Supabase > SQL Editor)
 -- ลูกค้าไม่ต้องล็อกอิน: อ่านได้แค่เมนู/ชื่อร้าน, ส่งออเดอร์ได้, ดูสถานะออเดอร์ตัวเองได้ — แตะข้อมูลอื่นไม่ได้
 
@@ -1263,7 +1267,7 @@ function parseTables(s){s=String(s).trim();if(/^\d+$/.test(s)&&+s>0&&+s<=300)ret
 /* ---------- เรนเดอร์ ---------- */
 function render(){
   top();
-  if(S.cs==='login'){$('#nav').innerHTML='';$('#main').innerHTML=`<section class="band" style="max-width:480px;margin:0 auto"><div class="card" style="padding:clamp(20px,4vw,32px)"><h1>เข้าสู่ระบบ</h1>
+  if(S.cs==='login'){$('#nav').innerHTML='';$('#main').innerHTML=`<section class="band" style="max-width:480px;margin:0 auto"><div class="card" style="padding:clamp(20px,4vw,32px)"><h1>เข้าสู่ระบบ</h1><div class="seg" style="margin:12px 0" role="group" aria-label="เลือกร้าน"><button data-act="shopsw" data-v="" class="${SH?'':'on'}">มุมเมาบาร์</button>${Object.entries(SHOPC).map(([k,x])=>`<button data-act="shopsw" data-v="${k}" class="${SH===k?'on':''}">${esc(x.name)}</button>`).join('')}</div>
   <p class="muted">ใช้อีเมลและรหัสผ่านพนักงานที่เจ้าของร้านสร้างให้ ข้อมูลบิลจะซิงก์ทุกเครื่องในร้าน</p>${S.err?`<p style="color:var(--acc)">${esc(S.err==='Invalid login credentials'?'อีเมลหรือรหัสผ่านไม่ถูกต้อง':S.err)}</p>`:''}
   <label for="lE">อีเมล</label><input id="lE" type="email" autocomplete="username"><label for="lP">รหัสผ่าน</label><input id="lP" type="password" autocomplete="current-password">
   <div class="acts"><button class="btn pri" style="flex:1" data-act="login">เข้าสู่ระบบ</button></div></div></section>`;return}
@@ -1361,7 +1365,7 @@ const A={
   kfs(){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}},
   async kdsx(){const go=()=>{try{localStorage.rpos_kds='0'}catch(e){}S.view='tables';render()};if(cfg().pinH)pinModal(go);else if(await ask('ออกจากโหมดจอครัว? เครื่องนี้จะกลับไปเป็นหน้าขายปกติ','ออก'))go()},
   kdson(){try{localStorage.rpos_kds='1'}catch(e){}render();toast('เครื่องนี้เป็นจอครัวแล้ว')},
-  kdscopy(){const u=location.origin+location.pathname+'?kds=1';try{navigator.clipboard.writeText(u);toast('คัดลอกลิงก์แล้ว')}catch(e){toast(u)}},
+  kdscopy(){const u=location.origin+location.pathname+'?kds=1'+(SH?'&shop='+SH:'');try{navigator.clipboard.writeText(u);toast('คัดลอกลิงก์แล้ว')}catch(e){toast(u)}},
   kall(id){const b=S.docs[id],n=Date.now();b.items.forEach(i=>{if(i.status==='sent'){i.status='done';i.doneAt=n}});put(b)},
   beeptest(){ooBeep()},
   menuedit(v){menuModal(v)},
@@ -1389,6 +1393,7 @@ const A={
     testSlip()},
   cloudsave(){const u=$('#kU').value.trim().replace(/\/$/,''),k=$('#kK').value.trim();if(!/^https:\/\//.test(u)||!k){toast('ใส่ URL (https://…) และ key');return}LS.set('rpos_cloud',{url:u,key:k});S.sb=null;S.chan=null;cloudStart()},
   async cloudoff(){if(!await ask('เลิกเชื่อมคลาวด์? ข้อมูลที่อยู่ในเครื่องนี้ยังอยู่ครบ','เลิกเชื่อม'))return;try{S.sb&&S.chan&&S.sb.removeChannel(S.chan)}catch(e){}LS.set('rpos_cloud',{off:true});S.sb=null;S.chan=null;S.cs='local';render()},
+  shopsw(v){location.href=location.pathname+'?shop='+(v||'main')},
   async login(){const{error}=await S.sb.auth.signInWithPassword({email:$('#lE').value.trim(),password:$('#lP').value});if(error){S.cs='login';S.err=error.message;render();return}S.err='';try{await pull()}catch(e){S.cs='err';S.err=e.message;render()}},
   async logout(){await S.sb.auth.signOut();S.cs='login';render()},
   sqlcopy(){navigator.clipboard.writeText(SQL).then(()=>toast('คัดลอก SQL แล้ว'),()=>toast('คัดลอกไม่ได้'))},
