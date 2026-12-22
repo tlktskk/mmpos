@@ -118,6 +118,14 @@ nav .badge{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;fon
 .tk li{padding:10px 8px;border-bottom:1px dashed var(--line);cursor:pointer;font-size:19px;display:flex;gap:10px}
 .tk li b{min-width:2ch}.tk li small{display:block;color:var(--acc);font-size:15px}
 .tk li.dn{opacity:.4;text-decoration:line-through}
+.och{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;gap:6px}.och.un{border:2px solid #7c3aed;background:light-dark(#f5f0ff,#241a3a)}
+.cbad{background:#7c3aed;color:#fff;border-radius:999px;padding:1px 8px;font-size:13px}
+.och .cmsg{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:5px}
+.och .cm{max-width:85%;display:flex;flex-direction:column}.och .cm span{padding:7px 11px;border-radius:14px;white-space:pre-wrap;word-break:break-word}.och .cm small{font-size:11px;color:var(--mute);margin:1px 6px}
+.och .cm.c{align-self:flex-start}.och .cm.c span{background:light-dark(#fff,#2a2e34);border:1px solid var(--line)}
+.och .cm.s{align-self:flex-end;align-items:flex-end}.och .cm.s span{background:var(--acc);color:#fff}
+.och .cq{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.och .cq .btn{flex:0 0 auto;white-space:nowrap}
+.och .cin{display:flex;gap:6px}.och .cin input{flex:1;min-width:0}
 .slp{margin:8px 0;padding:10px;border:2px solid #1f6feb;border-radius:12px;background:#eef4ff;display:flex;flex-direction:column;gap:6px}.slp img{max-width:220px;max-height:300px;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:#fff;min-height:60px}
 .slp.ok{border-color:#17824a;background:#e7f6ee;color:#17824a;font-weight:700}.slp.bad{border-color:var(--acc);background:#fce4ea;color:var(--acc)}.slp .okt{color:#17824a;font-weight:600}.slp .wt{color:#b26a00;font-weight:600}
 .tk.cook{border-top-color:var(--blue,#1f6feb)}.tk.cook.late{border-top-color:var(--acc)}
@@ -273,7 +281,7 @@ async function push(){
   if(again){again=false;push()}
 }
 setInterval(()=>{if(S.sb&&(S.cs==='off'||S.dirty.size))push()},15000);
-function remote(){stationRun();ooAlert();readyAlert();slipAlert();const k=kCount();if(S.view==='kitchen'&&S.lastK>=0&&k>S.lastK){beep();if(KDS())setTimeout(()=>sayTH('มีออเดอร์ใหม่'),1400)}soft()}
+function remote(){stationRun();ooAlert();readyAlert();slipAlert();chatAlert();const k=kCount();if(S.view==='kitchen'&&S.lastK>=0&&k>S.lastK){beep();if(KDS())setTimeout(()=>sayTH('มีออเดอร์ใหม่'),1400)}soft()}
 window.addEventListener('storage',e=>{if(e.key!=='rpos_docs'||!e.newValue)return;try{const r=JSON.parse(e.newValue);let ch=false;for(const id in r)ch=merge(r[id])||ch;if(ch)remote()}catch(_){}});
 
 /* ---------- ตัวช่วยหน้าจอ ---------- */
@@ -493,13 +501,26 @@ function slipBlock(o){if(!o.slip)return '';const b=o.bill&&S.docs[o.bill];
   <small class="muted">เปิดแอปธนาคารเช็กว่ามีเงิน ฿${fm(due)} เข้าจริง แล้วค่อยกดยืนยัน</small>
   <div class="acts" style="margin-top:6px"><button class="btn ok" data-act="slipok" data-v="${o.id}">✅ เงินเข้าแล้ว — ปิดบิล (โอน)</button><button class="btn" data-act="slipbad" data-v="${o.id}">สลิปมีปัญหา</button></div></div>`}
 const SLU={};function slipImgs(){if(!S.sb)return;document.querySelectorAll('img[data-sl]:not([src])').forEach(async im=>{const p=im.dataset.sl;if(!SLU[p]){try{const {data}=await S.sb.storage.from('slips').createSignedUrl(p,3600);if(data)SLU[p]=data.signedUrl}catch(e){}}if(SLU[p])im.src=SLU[p]})}
+const CHR=LS.get('rpos_chr',{}),CHD={};
+function chatUnread(o){const c=o.chat||[],r=CHR[o.id]||0;return c.filter(m=>m.f==='c'&&m.at>r).length}
+const CHQ=['รับทราบครับ','กำลังทำให้ครับ','อีกประมาณ 10 นาทีครับ','ไรเดอร์ออกไปส่งแล้วครับ','ขออภัยครับ เมนูนี้หมด'];
+function chatBlock(o){const c=o.chat||[],open=['new','accepted','ready','delivering'].includes(o.status);if(!c.length&&!open)return '';const un=chatUnread(o);
+  return `<div class="och${un?' un':''}"><b>💬 แชทกับลูกค้า${un?` <span class="cbad">ใหม่ ${un}</span>`:''}</b>${c.length?`<div class="cmsg">${c.map(m=>`<div class="cm ${m.f}"><span>${esc(m.t)}</span><small>${m.f==='c'?esc(o.name||'ลูกค้า')+' · ':'ร้าน · '}${hm(m.at)}</small></div>`).join('')}</div>`:'<div class="muted" style="font-size:14px">ยังไม่มีข้อความ</div>'}
+  ${open?`<div class="cq">${CHQ.map(q=>`<button class="btn sm" data-act="chq" data-v="${o.id}|${esc(q)}">${esc(q)}</button>`).join('')}</div><div class="cin"><input data-ci="${o.id}" maxlength="300" placeholder="พิมพ์ตอบลูกค้า…" value="${esc(CHD[o.id]||'')}" enterkeyhint="send"><button class="btn pri" data-act="chs" data-v="${o.id}">ส่ง</button></div>`:''}</div>`}
+async function chatSend(oid,txt){txt=String(txt||'').trim();if(!txt)return;if(!S.sb||S.cs==='login'){toast('ต้องล็อกอินคลาวด์ก่อน ถึงจะตอบแชทได้');return}
+  try{const {data,error}=await S.sb.rpc('staff_chat',{oid,txt});if(error)throw error;CHD[oid]='';const o=S.docs[oid];if(o&&data&&data.chat){o.chat=data.chat;o._u=Math.max(o._u||0,data._u||0);CHR[oid]=data.chat[data.chat.length-1].at;LS.set('rpos_chr',CHR)}render()}
+  catch(e){toast('ส่งข้อความไม่สำเร็จ: '+(e.message||e))}}
+document.addEventListener('input',e=>{const ci=e.target.dataset&&e.target.dataset.ci;if(ci)CHD[ci]=e.target.value});
+document.addEventListener('keydown',e=>{const ci=e.target.dataset&&e.target.dataset.ci;if(ci&&e.key==='Enter'&&!e.isComposing){e.preventDefault();chatSend(ci,e.target.value)}});
+let chSeen=null;function chatAlert(){if(KDS())return;const L=list('oorder').flatMap(o=>(o.chat||[]).filter(m=>m.f==='c').map(m=>o.id+':'+m.at));
+  if(chSeen&&L.some(k=>!chSeen.has(k))){beep();setTimeout(()=>sayTH('ลูกค้าส่งข้อความ'),1400)}chSeen=new Set(L)}
 let slSeen=null;function slipAlert(){if(KDS())return;const L=list('oorder').filter(slipPend).map(o=>o.id+':'+o.slipAt);
   if(slSeen&&L.some(k=>!slSeen.has(k))){beep();setTimeout(()=>sayTH('ลูกค้าส่งสลิปโอนเงิน'),1400)}slSeen=new Set(L)}
 function ooCard(o,kd){{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);return `<div class="oo ${o.status==='new'?'new':''}"><h3><span>${o.type==='table'?'โต๊ะ '+esc(o.table):esc(OTYPE[o.type])+' · '+esc(o.name)}</span><small class="muted" style="font-size:14px">#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)} · ${mins(o.at)}</small></h3>
   ${o.type!=='table'?`<div class="cbox">${esc(o.phone)} <a href="tel:${esc(o.phone)}">โทร</a>${o.time?`<br>${o.type==='dine'?'<b>มาถึง: '+esc(o.time)+'</b>'+(o.pax?' · '+o.pax+' คน':''):'มารับ: '+esc(o.time)}`:''}${o.addr?`<br>ส่ง: ${esc(o.addr)}`:''}${o.map?` <a href="${esc(o.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}</div>`:''}
   <ul>${L.map(l=>`<li${l.miss?' style="color:var(--acc)"':''}><b>${l.q} ×</b> ${esc(l.name)}${l.n?` <i class="muted">(${esc(l.n)})</i>`:''}</li>`).join('')}</ul>
   ${o.note?`<div><b>ฝากบอก:</b> ${esc(o.note)}</div>`:''}${o.type==='deliv'&&(o.rout||o.rdone)?`<div style="color:var(--ok);font-weight:700">🛵 ${o.rdone?'ไรเดอร์ส่งแล้ว '+hm(o.rdone)+' · '+(o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด')+(o.billNo?' · ปิดบิล '+o.billNo:''):'ไรเดอร์ออกไปส่งแล้ว '+hm(o.rout)}</div>`:''}${o.pod?`<div><a href="#" data-act="podv" data-v="${esc(o.pod)}">📷 ดูรูปปิดงานไรเดอร์${o.podAt?' · '+hm(o.podAt):''}</a></div>`:''}<div><b>รวม ฿${fm(tot)}</b> ${o.why?`<span style="color:var(--acc)">· ${esc(o.why)}</span>`:''}</div>
-  ${slipBlock(o)}
+  ${slipBlock(o)}${kd?'':chatBlock(o)}
   <div class="acts">${o.status==='new'?`<button class="btn ok" data-act="ooacc" data-v="${o.id}">${o.type==='dine'?'รับจอง (ยังไม่ส่งครัว)':'รับออเดอร์ + ส่งครัว'}</button><button class="btn danger" data-act="oorej" data-v="${o.id}">ปฏิเสธ</button>`:''}
   ${!kd&&o.status==='accepted'&&o.type==='pick'?`<button class="btn pri" data-act="oost" data-v="${o.id}|ready">แจ้งลูกค้า: พร้อมให้มารับ</button>`:''}
   ${o.status==='accepted'&&o.type==='dine'&&o.bill&&S.docs[o.bill]&&S.docs[o.bill].items.some(i=>i.status==='new')?`<button class="btn pri" data-act="oocook" data-v="${o.id}">ลูกค้าใกล้มาถึง — ส่งครัว</button>`:''}
@@ -1180,8 +1201,13 @@ function render(){
   document.body.classList.toggle('kds',KDS());if(KDS()){S.view='kitchen';wakeOn()}
   const v={online:vOnline,sell:vSell,tables:vTables,bill:vBill,kitchen:vKitchen,menu:vMenu,stock:vStock,report:vReport,settings:vSettings}[S.view]||vTables;
   const y=window.scrollY,bl=document.querySelector('.blist'),by=bl?bl.scrollTop:0;
-  const on=ooNew().length;if(lastO<0&&S.cs!=='busy')lastO=on;const rl=KDS()?[]:readyList(),sp=KDS()?[]:list('oorder').filter(slipPend);$('#main').innerHTML=(sp.length&&S.view!=='online'?`<button class="rban" style="background:#1f6feb" data-act="tab" data-v="online">📎 ลูกค้าส่งสลิปโอน ${sp.length} รายการ — แตะเพื่อตรวจ</button>`:'')+rl.map(b=>`<button class="rban" data-act="rack" data-v="${b.id}">🔔 ครัว: ${esc(tLabel(b.table))} อาหารพร้อม${b.cust&&b.cust.type==='deliv'?'ส่ง':b.cust&&b.cust.type==='pick'?'ให้ลูกค้ารับ':'เสิร์ฟ'} (${mins(b.ready.at)}) — แตะเมื่อยกแล้ว</button>`).join('')+(on&&S.view!=='online'&&!KDS()?`<button class="oban" data-act="tab" data-v="online">🔔 ออเดอร์ออนไลน์ใหม่ ${on} รายการ — แตะเพื่อรับออเดอร์</button>`:'')+v();
+  const cae=document.activeElement,cfoc=cae&&cae.dataset&&cae.dataset.ci?cae.dataset.ci:null;
+  const cu=KDS()?[]:list('oorder').filter(o=>chatUnread(o)>0);
+  const on=ooNew().length;if(lastO<0&&S.cs!=='busy')lastO=on;const rl=KDS()?[]:readyList(),sp=KDS()?[]:list('oorder').filter(slipPend);$('#main').innerHTML=(cu.length&&S.view!=='online'?`<button class="rban" style="background:#7c3aed" data-act="tab" data-v="online">💬 ลูกค้าส่งข้อความ ${cu.length} ออเดอร์ — แตะเพื่ออ่าน</button>`:'')+(sp.length&&S.view!=='online'?`<button class="rban" style="background:#1f6feb" data-act="tab" data-v="online">📎 ลูกค้าส่งสลิปโอน ${sp.length} รายการ — แตะเพื่อตรวจ</button>`:'')+rl.map(b=>`<button class="rban" data-act="rack" data-v="${b.id}">🔔 ครัว: ${esc(tLabel(b.table))} อาหารพร้อม${b.cust&&b.cust.type==='deliv'?'ส่ง':b.cust&&b.cust.type==='pick'?'ให้ลูกค้ารับ':'เสิร์ฟ'} (${mins(b.ready.at)}) — แตะเมื่อยกแล้ว</button>`).join('')+(on&&S.view!=='online'&&!KDS()?`<button class="oban" data-act="tab" data-v="online">🔔 ออเดอร์ออนไลน์ใหม่ ${on} รายการ — แตะเพื่อรับออเดอร์</button>`:'')+v();
   setTimeout(slipImgs,0);
+  document.querySelectorAll('.och .cmsg').forEach(b=>b.scrollTop=b.scrollHeight);
+  if(cfoc){const ni=document.querySelector(`[data-ci="${cfoc}"]`);if(ni){ni.focus({preventScroll:true});const L=ni.value.length;try{ni.setSelectionRange(L,L)}catch(e){}}}
+  if(S.view==='online'&&!KDS()){let ch=false;list('oorder').forEach(o=>{const c=o.chat||[];if(c.length&&chatUnread(o)){CHR[o.id]=c[c.length-1].at;ch=true}});if(ch)LS.set('rpos_chr',CHR)}
   if(S.view==='kitchen')S.lastK=kCount();
   window.scrollTo(0,y);const nb=document.querySelector('.blist');if(nb)nb.scrollTop=by;
 }
@@ -1241,6 +1267,8 @@ const A={
       m.querySelector('#sbX').onclick=close;m.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{o.slipBad=b.dataset.r;put(o);close();toast('แจ้งลูกค้าแล้ว')})})},
   async podv(p){const k='pod:'+p;if(!SLU[k]&&S.sb){try{const {data}=await S.sb.storage.from('pod').createSignedUrl(p,3600);if(data)SLU[k]=data.signedUrl}catch(e){}}
     if(!SLU[k]){toast('เปิดรูปไม่ได้ — ต้องล็อกอินคลาวด์');return}modal(`<img src="${SLU[k]}" alt="รูปปิดงานไรเดอร์" style="max-width:100%;max-height:75vh;display:block;margin:0 auto"><div class="acts"><button class="btn" id="svX">ปิด</button></div>`,m=>{m.querySelector('#svX').onclick=close})},
+  chs(oid){const i=document.querySelector(`[data-ci="${oid}"]`);chatSend(oid,i?i.value:CHD[oid])},
+  chq(v){const k=v.indexOf('|');chatSend(v.slice(0,k),v.slice(k+1))},
   async slipv(p){if(!SLU[p]&&S.sb){try{const {data}=await S.sb.storage.from('slips').createSignedUrl(p,3600);if(data)SLU[p]=data.signedUrl}catch(e){}}
     if(!SLU[p]){toast('เปิดสลิปไม่ได้ — ต้องล็อกอินคลาวด์');return}modal(`<img src="${SLU[p]}" alt="สลิปโอนเงิน" style="max-width:100%;max-height:75vh;display:block;margin:0 auto"><div class="acts"><button class="btn" id="svX">ปิด</button></div>`,m=>{m.querySelector('#svX').onclick=close})},
   mrec(id){const m=S.docs[id];if(!m)return;m.rec=!m.rec;put(m);toast(m.rec?'⭐ '+m.name+' เป็นเมนูแนะนำแล้ว':'เอา '+m.name+' ออกจากเมนูแนะนำแล้ว')},
