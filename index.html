@@ -1200,7 +1200,7 @@ function render(){
   if(fresh&&S.cs!=='busy'){$('#nav').innerHTML='';$('#main').innerHTML=vWelcome();return}
   document.body.classList.toggle('kds',KDS());if(KDS()){S.view='kitchen';wakeOn()}
   const v={online:vOnline,sell:vSell,tables:vTables,bill:vBill,kitchen:vKitchen,menu:vMenu,stock:vStock,report:vReport,settings:vSettings}[S.view]||vTables;
-  const y=window.scrollY,bl=document.querySelector('.blist'),by=bl?bl.scrollTop:0;
+  const y=window.scrollY,bl=document.querySelector('.blist'),by=bl?bl.scrollTop:0,oc=document.querySelector('.pos .cats'),cx=oc?oc.scrollLeft:0,om=document.querySelector('.mside'),my=om?om.scrollTop:0;
   const cae=document.activeElement,cfoc=cae&&cae.dataset&&cae.dataset.ci?cae.dataset.ci:null;
   const cu=KDS()?[]:list('oorder').filter(o=>chatUnread(o)>0);
   const on=ooNew().length;if(lastO<0&&S.cs!=='busy')lastO=on;const rl=KDS()?[]:readyList(),sp=KDS()?[]:list('oorder').filter(slipPend);$('#main').innerHTML=(cu.length&&S.view!=='online'?`<button class="rban" style="background:#7c3aed" data-act="tab" data-v="online">💬 ลูกค้าส่งข้อความ ${cu.length} ออเดอร์ — แตะเพื่ออ่าน</button>`:'')+(sp.length&&S.view!=='online'?`<button class="rban" style="background:#1f6feb" data-act="tab" data-v="online">📎 ลูกค้าส่งสลิปโอน ${sp.length} รายการ — แตะเพื่อตรวจ</button>`:'')+rl.map(b=>`<button class="rban" data-act="rack" data-v="${b.id}">🔔 ครัว: ${esc(tLabel(b.table))} อาหารพร้อม${b.cust&&b.cust.type==='deliv'?'ส่ง':b.cust&&b.cust.type==='pick'?'ให้ลูกค้ารับ':'เสิร์ฟ'} (${mins(b.ready.at)}) — แตะเมื่อยกแล้ว</button>`).join('')+(on&&S.view!=='online'&&!KDS()?`<button class="oban" data-act="tab" data-v="online">🔔 ออเดอร์ออนไลน์ใหม่ ${on} รายการ — แตะเพื่อรับออเดอร์</button>`:'')+v();
@@ -1209,6 +1209,7 @@ function render(){
   if(cfoc){const ni=document.querySelector(`[data-ci="${cfoc}"]`);if(ni){ni.focus({preventScroll:true});const L=ni.value.length;try{ni.setSelectionRange(L,L)}catch(e){}}}
   if(S.view==='online'&&!KDS()){let ch=false;list('oorder').forEach(o=>{const c=o.chat||[];if(c.length&&chatUnread(o)){CHR[o.id]=c[c.length-1].at;ch=true}});if(ch)LS.set('rpos_chr',CHR)}
   if(S.view==='kitchen')S.lastK=kCount();
+  {const nc=document.querySelector('.pos .cats');if(nc){nc.scrollLeft=cx;const a=nc.querySelector('.on');if(a){const l=a.offsetLeft-nc.offsetLeft,r=l+a.offsetWidth;if(l<nc.scrollLeft)nc.scrollLeft=l-12;else if(r>nc.scrollLeft+nc.clientWidth)nc.scrollLeft=r-nc.clientWidth+12}}const nm=document.querySelector('.mside');if(nm)nm.scrollTop=my}
   window.scrollTo(0,y);const nb=document.querySelector('.blist');if(nb)nb.scrollTop=by;
 }
 setInterval(()=>{if(['sell','tables','kitchen','bill','online'].includes(S.view))soft()},30000);
