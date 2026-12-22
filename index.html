@@ -286,8 +286,8 @@ window.addEventListener('storage',e=>{if(e.key!=='rpos_docs'||!e.newValue)return
 
 /* ---------- ตัวช่วยหน้าจอ ---------- */
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800)}
-function modal(h,mount){const m=$('#modal');m.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+h+'</div>';m.hidden=false;mount&&mount(m);const f=m.querySelector('[autofocus]');f&&f.focus()}
-function close(){const m=$('#modal');m.hidden=true;m.innerHTML=''}
+function modal(h,mount){const m=$('#modal');m.onkeydown=null;m.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+h+'</div>';m.hidden=false;mount&&mount(m);const f=m.querySelector('[autofocus]');f&&f.focus()}
+function close(){const m=$('#modal');m.onkeydown=null;m.hidden=true;m.innerHTML=''}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')close()});
 document.addEventListener('change',async e=>{if(e.target.id!=='oBi')return;const f=e.target.files[0],st=$('#oBs');e.target.value='';if(!f)return;
   if(!S.sb||S.cs==='login'||S.cs==='err'){toast('ต้องล็อกอินคลาวด์ก่อน ถึงจะใส่รูปได้');return}
