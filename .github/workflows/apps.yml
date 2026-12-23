@@ -81,7 +81,8 @@ jobs:
         with: { name: mmPOS-mac, path: mmPOS-mac.dmg }
 
   release:
-    if: github.event_name == 'workflow_dispatch' && inputs.release
+    # Android needs the signing secrets; Windows and Mac are published even when they are not set
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.release && needs.windows.result == 'success' && needs.mac.result == 'success' }}
     needs: [android, windows, mac]
     runs-on: ubuntu-latest
     steps:
@@ -93,7 +94,7 @@ jobs:
           name: mmPOS app ${{ env.APP_VERSION }}
           body: |
             ติดตั้ง mmPOS
-            - Android: mmPOS-android.apk
+            - Android: mmPOS-android.apk (ถ้าไม่มีไฟล์นี้ ให้เปิด https://mmpos.pages.dev ใน Chrome แล้วเพิ่มไปยังหน้าจอหลัก)
             - Windows: mmPOS-windows-setup.exe
             - Mac: mmPOS-mac.dmg (ถ้าเปิดครั้งแรกไม่ได้: System Settings > Privacy & Security > Open Anyway)
           files: |
