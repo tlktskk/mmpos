@@ -12,6 +12,10 @@ on:
         description: 'Publish on the Releases page'
         type: boolean
         default: true
+      mac:
+        description: 'Build for Mac too'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -64,6 +68,7 @@ jobs:
         with: { name: mmPOS-windows, path: mmPOS-windows-setup.exe }
 
   mac:
+    if: github.event_name != 'workflow_dispatch' || inputs.mac
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -81,8 +86,8 @@ jobs:
         with: { name: mmPOS-mac, path: mmPOS-mac.dmg }
 
   release:
-    # Android needs the signing secrets; Windows and Mac are published even when they are not set
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.release && needs.windows.result == 'success' && needs.mac.result == 'success' }}
+    # Windows is always published; Android (needs the signing secrets) and Mac are added when their build worked
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.release && needs.windows.result == 'success' }}
     needs: [android, windows, mac]
     runs-on: ubuntu-latest
     steps:
