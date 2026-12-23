@@ -282,7 +282,7 @@ async function pull(){
   }
   LS.set('rpos_since',max);
   persist();
-  if(!S.chan)S.chan=S.sb.channel('pos_docs').on('postgres_changes',{event:'*',schema:'public',table:'pos_docs'},p=>{if(p.new&&p.new.data&&merge(p.new.data)){persist();remote()}}).subscribe();
+  if(!S.chan)S.chan=S.sb.channel('pos_docs').on('postgres_changes',{event:'*',schema:'public',table:'pos_docs'},p=>{if(p.new&&p.new.data&&merge(p.new.data)){persist();remote()}}).subscribe(st=>{if(st==='SUBSCRIBED')catchUp()});
   S.cs='online';await push();render();stationRun();
 }
 let pushing=false,again=false;
@@ -305,6 +305,22 @@ async function push(){
   if(again){again=false;push()}
 }
 setInterval(()=>{if(S.sb&&(S.cs==='off'||S.dirty.size))push()},15000);
+/* ตามเก็บข้อมูลที่พลาดตอนสัญญาณสดหลุด (จอดับ/เน็ตสะดุด): เทียบเลขรุ่นก่อน แล้วโหลดเฉพาะที่ใหม่กว่า */
+let cuB=false;
+async function catchUp(){
+  if(cuB||!S.sb||!['online','off'].includes(S.cs)||(document.hidden&&!isStation()))return;cuB=true;
+  try{
+    const since=LS.get('rpos_since',0),{data,error}=await S.sb.from('pos_docs').select('id,updated_at').gt('updated_at',Math.max(0,since-600000)).order('updated_at').range(0,999);
+    if(error)throw error;
+    if(data.length>=1000){cuB=false;await pull();return}
+    const need=data.filter(r=>!S.docs[r.id]||(S.docs[r.id]._u||0)<r.updated_at).map(r=>r.id);let ch=false;
+    for(let i=0;i<need.length;i+=100){const q=await S.sb.from('pos_docs').select('data').in('id',need.slice(i,i+100));if(q.error)throw q.error;q.data.forEach(r=>{ch=merge(r.data)||ch})}
+    const mx=data.reduce((a,r)=>Math.max(a,r.updated_at),since);if(mx>since)LS.set('rpos_since',mx);
+    if(ch){persist();remote()}
+  }catch(e){}
+  cuB=false;
+}
+setInterval(catchUp,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)catchUp()});addEventListener('online',catchUp);addEventListener('focus',catchUp);
 function remote(){stationRun();ooAlert();readyAlert();slipAlert();chatAlert();const k=kCount();if(S.view==='kitchen'&&S.lastK>=0&&k>S.lastK){beep();if(KDS())setTimeout(()=>sayTH('มีออเดอร์ใหม่'),1400)}soft()}
 window.addEventListener('storage',e=>{if(e.key!==LK('rpos_docs')||!e.newValue)return;try{const r=JSON.parse(e.newValue);let ch=false;for(const id in r)ch=merge(r[id])||ch;if(ch)remote()}catch(_){}});
 
