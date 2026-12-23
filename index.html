@@ -499,8 +499,8 @@ function readyAlert(){if(KDS())return;const L=readyList(),k=L.map(b=>b.id+':'+b.
 function kCount(){return Object.values(S.docs).filter(d=>d.kind==='bill'&&d.shop===S.shop&&!d._del&&d.status!=='void').reduce((a,b)=>a+b.items.filter(i=>i.status==='sent').length,0)}
 function top(){
   $('#shops').innerHTML=`<button class="on" data-act="tab" data-v="settings" title="แก้ชื่อร้านที่ ตั้งค่า">${esc(cfg().name)}</button>`;
-  const k=kCount(),low=list('stock').filter(s=>s.qty<=s.min).length;
-  $('#nav').innerHTML=VIEWS.map(([v,t])=>`<button data-act="tab" data-v="${v}" class="${(S.view===v||(v==='tables'&&S.view==='bill'))?'on':''}">${t}${v==='kitchen'&&k?`<span class="badge">${k}</span>`:''}${v==='stock'&&low?`<span class="badge">${low}</span>`:''}${v==='online'&&ooNew().length?`<span class="badge">${ooNew().length}</span>`:''}</button>`).join('');
+  const k=kCount(),ow=oweList().length,low=list('stock').filter(s=>s.qty<=s.min).length;
+  $('#nav').innerHTML=VIEWS.map(([v,t])=>`<button data-act="tab" data-v="${v}" class="${(S.view===v||(v==='tables'&&S.view==='bill'))?'on':''}">${t}${v==='tables'&&ow?`<span class="badge" title="ค้างโอน">⏳${ow}</span>`:''}${v==='kitchen'&&k?`<span class="badge">${k}</span>`:''}${v==='stock'&&low?`<span class="badge">${low}</span>`:''}${v==='online'&&ooNew().length?`<span class="badge">${ooNew().length}</span>`:''}</button>`).join('');
   const m={local:['','เก็บในเครื่องนี้'],busy:['busy','กำลังซิงก์…'],online:['online','ออนไลน์ · ซิงก์ทุกเครื่อง'],login:['err','ยังไม่ล็อกอินคลาวด์'],off:['err','ออฟไลน์ · รอส่ง '+S.dirty.size+' รายการ'],err:['err','เชื่อมคลาวด์ไม่ได้']}[S.cs];
   const el=$('#sync');el.className='sync '+m[0];el.lastElementChild.textContent=m[1];
   if(cfg().pinH&&S.unlocked)$('#nav').insertAdjacentHTML('beforeend','<button data-act="lock" style="margin-left:auto">ล็อกหน้าผู้จัดการ</button>');
@@ -509,14 +509,23 @@ function top(){
 }
 
 /* ---------- หน้าโต๊ะ ---------- */
+/* ---------- ⏳ ค้างโอน: ไรเดอร์ส่งแล้ว ลูกค้าจะโอนทีหลัง → บิลยังเปิดจนร้านกดได้รับเงิน ---------- */
+const oweO=b=>b&&b.kind==='bill'&&b.status==='open'&&!b._del?list('oorder').find(o=>o.bill===b.id&&o.status==='done'&&o.rpay==='later'):null;
+function oweList(){const m={};list('oorder').forEach(o=>{if(o.status==='done'&&o.rpay==='later'&&o.bill)m[o.bill]=o});return openBills().filter(b=>m[b.id]).map(b=>({b,o:m[b.id]})).sort((x,y)=>(x.o.rdone||0)-(y.o.rdone||0))}
+const oweAge=t=>{const d=Math.floor((Date.now()-t)/86400000);return d>0?d+' วัน':mins(t)};
+const rpTx=o=>o.rpay==='later'?(oweO(S.docs[o.bill])?'⏳ ลูกค้าจะโอนทีหลัง (ยังไม่ได้เงิน)':'โอนทีหลัง'):o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด';
+function vOwe(L){if(!L.length)return '';return `<div style="border:2px solid var(--acc);border-radius:16px;padding:12px;margin-top:14px"><h2 style="margin:0">⏳ ค้างโอน ${L.length} บิล · ฿${fm(L.reduce((a,x)=>a+netB(x.b),0))}</h2>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px;margin-top:10px">${L.map(({b,o})=>`<div class="oo"><h3><span>${esc(o.name)||'ลูกค้า'}</span><span>฿${fm(netB(b))}</span></h3>
+  <div class="cbox">ส่งแล้ว ${dt(o.rdone)} · <b style="color:var(--acc)">ค้างมา ${oweAge(o.rdone)}</b>${o.phone?`<br>${esc(o.phone)} <a href="tel:${esc(o.phone)}">โทร</a>`:''}${o.addr?`<br>${esc(o.addr)}`:''}${o.pod?`<br><a href="#" data-act="podv" data-v="${esc(o.pod)}">📷 ดูรูปปิดงานไรเดอร์</a>`:''}</div>${slipBlock(o)}
+  <div class="acts">${slipPend(o)?'':`<button class="btn ok" style="flex:1 1 100%" data-act="oweok" data-v="${b.id}">✅ ได้รับเงินแล้ว</button>`}<button class="btn" style="flex:1 1 auto" data-act="owecp" data-v="${b.id}">คัดลอกข้อความทวง</button><button class="btn" style="flex:1 1 auto" data-act="owepic" data-v="${b.id}">🖼️ รูปใบแจ้งยอด + QR</button><button class="btn" style="flex:1 1 auto" data-act="bill" data-v="${b.id}">เปิดบิล</button></div></div>`).join('')}</div></div>`}
 function vTables(){
-  const c=cfg(),open=openBills().sort((a,b)=>a.openedAt-b.openedAt),byT={};
+  const owe=oweList(),oweI=new Set(owe.map(x=>x.b.id)),c=cfg(),open=openBills().filter(b=>!oweI.has(b.id)).sort((a,b)=>a.openedAt-b.openedAt),byT={};
   open.forEach(b=>{if(!byT[b.table])byT[b.table]=b});
   const tile=(t,b,extra='')=>b?`<button class="tile busy ${extra}" data-act="bill" data-v="${b.id}"><b>${esc(t)}</b><small>${mins(b.openedAt)}${+b.pax?' · '+b.pax+' คน':''} · ${nItems(b)} ชิ้น${pendN(b)?` · <em>ยังไม่ส่งครัว ${pendN(b)}</em>`:''}</small><span class="amt">฿${fm(netB(b))}</span></button>`
     :`<button class="tile" data-act="table" data-v="${esc(t)}"><b>${esc(t)}</b><small>ว่าง</small></button>`;
   const others=open.filter(b=>(b.table||b.items.length)&&(!c.tables.includes(b.table)||byT[b.table]!==b));
   const total=open.reduce((a,b)=>a+netB(b),0);
-  return `<section class="band"><div class="row"><h1>${esc(c.name)}</h1><span class="muted">${open.length} บิลเปิดอยู่ · ค้างรับ ฿${fm(total)}</span><span class="sp"></span><button class="btn pri" data-act="quick">+ สั่งก่อน เลือกโต๊ะทีหลัง</button><button class="btn" data-act="takeaway">+ สั่งกลับบ้าน</button></div>
+  return `<section class="band"><div class="row"><h1>${esc(c.name)}</h1><span class="muted">${open.length} บิลเปิดอยู่ · ค้างรับ ฿${fm(total)}</span><span class="sp"></span><button class="btn pri" data-act="quick">+ สั่งก่อน เลือกโต๊ะทีหลัง</button><button class="btn" data-act="takeaway">+ สั่งกลับบ้าน</button></div>${vOwe(owe)}
   <div class="tiles">${c.tables.map(t=>tile(t,byT[t])).join('')}${others.map(b=>tile(b.table||'ยังไม่เลือกโต๊ะ',b,'take')).join('')}</div>
   ${list('menu').some(m=>m.sample)?'<p class="sample">เมนูและสต็อกบางส่วนเป็นข้อมูลตัวอย่าง — แก้หรือลบได้ที่แท็บ เมนู</p>':''}</section>`;
 }
@@ -596,12 +605,12 @@ function ooAlert(){const n=ooNew().length;if(lastO>=0&&n>lastO){ooBeep();toast('
 const OTYPE={table:'สั่งที่โต๊ะ',pick:'มารับเอง',deliv:'ให้ไปส่ง',dine:'จองทานที่ร้าน'};
 function vOnline(){
   const c=cfg(),day=Date.now()-86400000,all=list('oorder'),nw=all.filter(o=>o.status==='new').sort((a,b)=>a.at-b.at);
-  const act=all.filter(o=>['accepted','ready','delivering'].includes(o.status)).sort((a,b)=>a.at-b.at);
-  const old=all.filter(o=>['done','rejected'].includes(o.status)&&o.at>day).sort((a,b)=>b.at-a.at).slice(0,20);
+  const act=all.filter(o=>['accepted','ready','delivering'].includes(o.status)||slipPend(o)).sort((a,b)=>a.at-b.at);
+  const old=all.filter(o=>['done','rejected'].includes(o.status)&&!slipPend(o)&&o.at>day).sort((a,b)=>b.at-a.at).slice(0,20);
   const card=o=>ooCard(o);
   return vOnline2(c,nw,act,old,card)}
 /* สลิปโอนที่ลูกค้าแนบมา */
-const slipPend=o=>o.kind==='oorder'&&o.slip&&!o.slipOk&&!o.slipBad&&!['done','rejected'].includes(o.status)&&!(o.bill&&S.docs[o.bill]&&S.docs[o.bill].status==='paid');
+const slipPend=o=>o.kind==='oorder'&&o.slip&&!o.slipOk&&!o.slipBad&&(!['done','rejected'].includes(o.status)||(o.status==='done'&&o.rpay==='later'))&&!(o.bill&&S.docs[o.bill]&&S.docs[o.bill].status==='paid');
 function slipBlock(o){if(!o.slip)return '';const b=o.bill&&S.docs[o.bill];
   if(o.slipOk||(b&&b.status==='paid'&&b.pay==='qr'))return `<div class="slp ok">✅ ลูกค้าโอนแล้ว ${o.slipOk?'· ยืนยัน '+hm(o.slipOk):''}${b&&b.no?' · บิล '+esc(b.no):''} <a href="#" data-act="slipv" data-v="${esc(o.slip)}">ดูสลิป</a></div>`;
   if(o.slipBad)return `<div class="slp bad">แจ้งลูกค้าแล้ว: ${esc(o.slipBad)} — รอสลิปใหม่</div>`;
@@ -632,7 +641,7 @@ function slipAlert(){if(KDS())return;const L=list('oorder').filter(slipPend).map
 function ooCard(o,kd){{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);return `<div class="oo ${o.status==='new'?'new':''}"><h3><span>${o.type==='table'?'โต๊ะ '+esc(o.table):esc(OTYPE[o.type])+' · '+esc(o.name)+(o.src==='pos'?' <span class="st sent">โทร/เพจ</span>':'')}</span><small class="muted" style="font-size:14px">#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)} · ${mins(o.at)}</small></h3>
   ${o.type!=='table'?`<div class="cbox">${esc(o.phone)} <a href="tel:${esc(o.phone)}">โทร</a>${o.time?`<br>${o.type==='dine'?'<b>มาถึง: '+esc(o.time)+'</b>'+(o.pax?' · '+o.pax+' คน':''):'มารับ: '+esc(o.time)}`:''}${o.addr?`<br>ส่ง: ${esc(o.addr)}`:''}${o.map?` <a href="${esc(o.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}</div>`:''}
   <ul>${L.map(l=>`<li${l.miss?' style="color:var(--acc)"':''}><b>${l.q} ×</b> ${esc(l.name)}${l.n?` <i class="muted">(${esc(l.n)})</i>`:''}</li>`).join('')}</ul>
-  ${o.note?`<div><b>ฝากบอก:</b> ${esc(o.note)}</div>`:''}${o.type==='deliv'&&(o.rout||o.rdone)?`<div style="color:var(--ok);font-weight:700">🛵 ${o.rdone?'ไรเดอร์ส่งแล้ว '+hm(o.rdone)+' · '+(o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด')+(o.billNo?' · ปิดบิล '+o.billNo:''):'ไรเดอร์ออกไปส่งแล้ว '+hm(o.rout)}</div>`:''}${o.pod?`<div><a href="#" data-act="podv" data-v="${esc(o.pod)}">📷 ดูรูปปิดงานไรเดอร์${o.podAt?' · '+hm(o.podAt):''}</a></div>`:''}<div><b>รวม ฿${fm(tot)}</b> ${o.why?`<span style="color:var(--acc)">· ${esc(o.why)}</span>`:''}</div>
+  ${o.note?`<div><b>ฝากบอก:</b> ${esc(o.note)}</div>`:''}${o.type==='deliv'&&(o.rout||o.rdone)?`<div style="color:var(--ok);font-weight:700">🛵 ${o.rdone?'ไรเดอร์ส่งแล้ว '+hm(o.rdone)+' · '+rpTx(o)+(o.billNo?' · ปิดบิล '+o.billNo:''):'ไรเดอร์ออกไปส่งแล้ว '+hm(o.rout)}</div>`:''}${o.pod?`<div><a href="#" data-act="podv" data-v="${esc(o.pod)}">📷 ดูรูปปิดงานไรเดอร์${o.podAt?' · '+hm(o.podAt):''}</a></div>`:''}<div><b>รวม ฿${fm(tot)}</b> ${o.why?`<span style="color:var(--acc)">· ${esc(o.why)}</span>`:''}</div>
   ${slipBlock(o)}${kd?'':chatBlock(o)}
   <div class="acts">${o.status==='new'?`<button class="btn ok" data-act="ooacc" data-v="${o.id}">${o.type==='dine'?'รับจอง (ยังไม่ส่งครัว)':'รับออเดอร์ + ส่งครัว'}</button><button class="btn danger" data-act="oorej" data-v="${o.id}">ปฏิเสธ</button>`:''}
   ${!kd&&o.status==='accepted'&&o.type==='pick'?`<button class="btn pri" data-act="oost" data-v="${o.id}|ready">แจ้งลูกค้า: พร้อมให้มารับ</button>`:''}
@@ -858,7 +867,7 @@ function vBill(){
   const b=S.docs[S.bill];if(!b||b._del||b.status!=='open'){S.view='tables';return vTables()}
   const cats=[...new Set(list('menu').filter(m=>m.active!==false).map(m=>m.cat||'อื่นๆ'))];if(!cats.includes(S.cat))S.cat='';
   const st={new:'ยังไม่ส่ง',sent:'ส่งครัวแล้ว',done:'เสิร์ฟแล้ว'},s=sub(b),p=pendN(b),bd=billDisc(b),nt=netB(b);
-  return `<div class="pos"><div class="mside"><div class="row">${S.view==='sell'?`<button class="btn" data-act="tab" data-v="tables">โต๊ะที่เปิดอยู่ (${openBills().filter(x=>x.items.length&&x.id!==b.id).length})</button>`:'<button class="btn" data-act="back">← โต๊ะ</button>'}<input id="msearch" placeholder="ค้นหาเมนู" value="${esc(S.q)}" style="flex:1;min-width:140px"></div>
+  return `<div class="pos"><div class="mside"><div class="row">${S.view==='sell'?`<button class="btn" data-act="tab" data-v="tables">โต๊ะที่เปิดอยู่ (${openBills().filter(x=>x.items.length&&x.id!==b.id&&!oweO(x)).length})</button>`:'<button class="btn" data-act="back">← โต๊ะ</button>'}<input id="msearch" placeholder="ค้นหาเมนู" value="${esc(S.q)}" style="flex:1;min-width:140px"></div>
   <div class="cats"><button data-act="cat" data-v="" class="${S.cat?'':'on'}">ทั้งหมด</button>${cats.map(c=>`<button data-act="cat" data-v="${esc(c)}" class="${S.cat===c?'on':''}">${esc(c)}</button>`).join('')}</div>
   <div class="mgrid pp" id="mgrid">${menuGrid()}</div></div>
   <div class="bside" id="billp"><div class="bhead row"><div><h2 style="margin:0">${b.table?esc(tLabel(b.table)):'<span style="color:var(--acc)">ยังไม่เลือกโต๊ะ</span>'}</h2><small class="muted">เปิด ${hm(b.openedAt)} · ${mins(b.openedAt)}${b.src==='online'?' · <b style="color:var(--acc)">ออนไลน์</b>':''}</small>${custBox(b)}</div><span class="sp"></span>${isDine(b.table)?`<button class="btn sm${+b.pax?'':' paxq'}" data-act="pax">👥 ${+b.pax?b.pax+' คน':'กี่คน?'}</button>`:''}<button class="btn sm ${b.table?'':'pri'}" data-act="move">${b.table?'ย้ายโต๊ะ':'เลือกโต๊ะ'}</button><button class="btn sm danger" data-act="cancelbill">ยกเลิกบิล</button></div>
@@ -1439,6 +1448,14 @@ const A={
   pay(){needT(payModal)},
   async cancelbill(){const b=S.docs[S.bill];if(!b.items.length||await ask('ยกเลิกบิล'+(b.table?'โต๊ะ '+b.table:'นี้')+' ทั้งบิล?','ยกเลิกบิล')){del(b);if(S.view==='sell')nextOrder();else{S.view='tables';render()}}},
   kdone(v){const[id,x]=v.split('|'),b=S.docs[id],i=b&&b.items[+x];if(!i)return;if(i.status==='sent'){i.status='done';i.doneAt=Date.now()}else{i.status='sent'}put(b)},
+  oweok(id){const b=S.docs[id],o=oweO(b);if(!o){toast('บิลนี้ปิดไปแล้ว');render();return}const t=netB(b);
+    modal(`<h2>ได้รับเงินจาก ${esc(o.name)||'ลูกค้า'} แล้ว?</h2><div class="tot"><span>ยอด</span><span class="num">฿${fm(t)}</span></div><p class="muted">เช็กว่าเงินเข้าจริงก่อนกด ระบบจะปิดบิล ออกเลขที่บิล และนับเป็นยอดขายวันนี้</p><div class="acts"><button class="btn" id="owX">ยังไม่ได้</button><button class="btn" id="owC">รับเป็นเงินสด</button><button class="btn ok" id="owT">เงินโอนเข้าแล้ว</button></div>`,m=>{
+      const fin=pay=>{close();const b=S.docs[id],o=oweO(b);if(!o){toast('บิลนี้ปิดไปแล้ว');render();return}const t=netB(b);if(pendN(b))sendKitchen(b,true);
+        Object.assign(b,{status:'paid',paidAt:Date.now(),no:nextNo(),disc:billDisc(b),total:t,pay,recv:t,wantR:false,late:true});applyStock(b,1);put(b);if(o.slip&&!o.slipOk&&pay==='qr'){o.slipOk=Date.now();o.slipBad='';put(o)}toast('ปิดบิล '+b.no+' แล้ว · ฿'+fm(t))};
+      m.querySelector('#owX').onclick=close;m.querySelector('#owC').onclick=()=>fin('cash');m.querySelector('#owT').onclick=()=>fin('qr')})},
+  owecp(id){const b=S.docs[id],o=oweO(b);if(!o)return;const t='สวัสดีครับ'+(o.name?' คุณ'+o.name:'')+'\nร้าน'+cfg().name+' ขอแจ้งยอดค้างโอนครับ\n'+b.items.map(i=>'• '+i.qty+' × '+i.name).join('\n')+'\nส่งเมื่อ '+dt(o.rdone)+'\nยอดรวม '+fm(netB(b))+' บาท\n\nโอนแล้วรบกวนส่งสลิปให้ร้านด้วยนะครับ ขอบคุณครับ';
+    navigator.clipboard.writeText(t).then(()=>toast('คัดลอกแล้ว — วางในแชทลูกค้าได้เลย'),()=>modal('<h2>ข้อความทวง</h2><textarea rows="9" style="width:100%">'+esc(t)+'</textarea><p class="muted">กดค้างที่ข้อความแล้วเลือกคัดลอก</p>'))},
+  owepic(id){const b=S.docs[id];if(b)checkPic(b)},
   async slipok(id){const o=S.docs[id],b=o&&o.bill&&S.docs[o.bill];if(!b){toast('ไม่พบบิลของออเดอร์นี้');return}
     if(b.status==='paid'){o.slipOk=Date.now();put(o);toast('บิลนี้ปิดไปแล้ว');return}
     const t=netB(b);if(!await ask('ยืนยันว่าเงิน ฿'+fm(t)+' เข้าบัญชีร้านแล้ว? ระบบจะปิดบิลเป็น "โอน" และตัดสต็อก','ยืนยัน เงินเข้าแล้ว'))return;
