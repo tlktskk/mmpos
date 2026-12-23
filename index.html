@@ -13,6 +13,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="mmPOS">
+<script>/* ย้ายไป Cloudflare: ลิงก์เดิมส่งต่อไปที่ใหม่ (ยกเว้นในแอปรุ่นเก่า หรือยังมีข้อมูลรอซิงก์) */
+(function(){if(location.hostname!=='tlktskk.github.io'||window.__mmBridge)return;var L={},q=new URLSearchParams(location.search);try{L=localStorage;if([L['rpos_dirty'],L['s2:rpos_dirty']].some(function(x){return x&&x!=='[]'}))return;if(L.rpos_shop&&!q.has('shop'))q.set('shop',L.rpos_shop);if(L.rpos_kds==='1'&&!q.has('kds'))q.set('kds','1')}catch(e){}var s=q.toString();location.replace('https://mmpos.pages.dev/'+(s?'?'+s:''))})()</script>
 <title>mmPOS</title>
 <meta name="claude:search" content="ระบบขายหน้าร้าน (POS) สำหรับร้านอาหาร ร้านเครื่องดื่ม และบาร์ ใช้บนแท็บเล็ต มือถือ หรือคอมพิวเตอร์ เปิดบิลตามโต๊ะ พักบิล ส่งรายการเข้าจอครัว รับเงินสดหรือ QR พร้อมเพย์ พิมพ์ใบเสร็จ ตัดสต็อกวัตถุดิบตามสูตร และดูรายงานยอดขาย หน้าตาเป็นแผงปุ่มใหญ่สำหรับจอสัมผัส สีเทาเข้มกับแดงพริก">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -493,7 +495,7 @@ function paxModal(){const b=S.docs[S.bill];if(!b)return;const n=+b.pax||0;
 }
 const tLabel=t=>!t?'ยังไม่เลือกโต๊ะ':/^(กลับบ้าน|รับเอง ·|ส่ง ·|จอง ·)/.test(t)?t:'โต๊ะ '+t;
 const ooNew=()=>list('oorder').filter(o=>o.status==='new');
-const ORDER_URL=()=>'https://mummao.github.io/'+(SH?'?s='+SH:'');
+const ORDER_URL=()=>'https://mummao.pages.dev/'+(SH?'?s='+SH:'');
 function custSlip(b,k){const c=b.cust;if(!c)return '';const L=[];
   if(c.name||c.phone)L.push(esc([c.name,c.phone].filter(Boolean).join(' · ')));if(c.time)L.push((c.type==='dine'?'มาถึง: ':'มารับ: ')+esc(c.time)+(c.pax?' · '+c.pax+' คน':''));
   if(c.addr&&!k)L.push('ส่ง: '+esc(c.addr));if(c.map&&!k)L.push('มีหมุดแผนที่ในระบบ');if(c.note)L.push('หมายเหตุ: '+esc(c.note));
