@@ -445,9 +445,40 @@ function printReceipt(b){
   <div class="l big"><span>สุทธิ</span><span>${fm(b.total)}</span></div><div class="l"><span>${b.pay==='qr'?'โอน/พร้อมเพย์':'เงินสด'}</span><span>${fm(b.recv||b.total)}</span></div>${b.pay==='cash'&&b.recv>b.total?`<div class="l"><span>เงินทอน</span><span>${fm(b.recv-b.total)}</span></div>`:''}
   <div class="hr"></div><div class="c">${esc(c.footer)}</div>`,{drawer:b.pay==='cash'});
 }
-function printCheck(b){
+/* ใบแจ้งยอดเป็นรูป PNG: ตัวหนังสือวาดผ่าน SVG · โลโก้/QR วาดทับลง canvas โดยตรง (Safari มักไม่โหลดรูปใน SVG ทัน) */
+async function slipPic(h){
+  const bf=cfg().bFont||'';let emb='';if(bf){try{await fontReady(bf);emb=await fontEmbed(bf)}catch(e){emb=''}}
+  const pw=272,pad=16,sc=3,W=pw+pad*2,box=document.createElement('div');box.style.cssText='position:fixed;left:-10000px;top:0;background:#fff';
+  box.innerHTML=`<div class="s"><style>${emb}${SLIPCSS(pw,(+cfg().bSize||100)/100)}.s img.qr{width:46mm!important;height:46mm!important}${emb?`.s{font-family:"${bf}",Tahoma,sans-serif}`:''}</style>${h}</div>`;document.body.appendChild(box);
+  try{
+    const el=box.firstChild,ims=[...el.querySelectorAll('img')];await Promise.all(ims.map(i=>i.decode().catch(()=>{})));
+    const R=el.getBoundingClientRect(),H=Math.ceil(R.height)+pad*2,pos=ims.map(i=>{const q=i.getBoundingClientRect();return [i,q.left-R.left+pad,q.top-R.top+pad,q.width,q.height]});
+    const cl=el.cloneNode(true);[...cl.querySelectorAll('img')].forEach((i,n)=>{const d=document.createElement('div'),c=getComputedStyle(ims[n]);d.style.cssText=`width:${pos[n][3]}px;height:${pos[n][4]}px;margin:${c.marginTop} auto ${c.marginBottom}`;i.replaceWith(d)});
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W*sc}" height="${H*sc}" viewBox="0 0 ${W} ${H}"><foreignObject x="${pad}" y="${pad}" width="${pw}" height="${H-pad}">${new XMLSerializer().serializeToString(cl)}</foreignObject></svg>`;
+    const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await im.decode();if(emb)await new Promise(r=>setTimeout(r,250));
+    const cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);
+    for(const [i,x,y,w,k] of pos)if(i.naturalWidth){g.imageSmoothingEnabled=!i.classList.contains('qr');g.drawImage(i,x*sc,y*sc,w*sc,k*sc)}
+    return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('สร้างรูปไม่ได้')),'image/png'));
+  }finally{box.remove()}
+}
+async function checkPic(b){
+  let bl;toast('กำลังสร้างรูป…');try{bl=await slipPic(checkHTML(b,1))}catch(e){toast('สร้างรูปไม่ได้: '+(e.message||e));return}
+  const nm='bill-'+new Date().toLocaleString('sv-SE').replace(/[-:]/g,'').replace(' ','-')+'.png',f=new File([bl],nm,{type:'image/png'}),u=URL.createObjectURL(bl);
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),wv=/; wv\)/.test(navigator.userAgent);
+  let sh=false;try{sh=!!navigator.canShare&&navigator.canShare({files:[f]})}catch(e){}const cp=!ios&&!!(navigator.clipboard&&navigator.clipboard.write&&window.ClipboardItem);
+  modal(`<h2>ใบแจ้งยอด · ฿${fm(netB(b))}</h2><div style="background:#8883;border-radius:12px;padding:10px;max-height:56vh;overflow:auto;text-align:center"><img id="cpI" src="${u}" alt="ใบแจ้งยอด" style="width:100%;max-width:304px;border-radius:4px"></div>
+  ${ios?'<p class="muted" style="margin:8px 0 0">กดบันทึก แล้วเลือก "บันทึกภาพ"</p>':wv?'<p class="muted" style="margin:8px 0 0">ถ้าบันทึกในแอปนี้ไม่ได้ ให้เปิด mmpos.pages.dev ใน Chrome</p>':''}
+  <div class="acts"><button class="btn" id="cpX">ปิด</button>${cp?'<button class="btn" id="cpC">คัดลอกรูป</button>':''}${sh&&!ios?'<button class="btn" id="cpH">ส่งต่อ</button>':''}<button class="btn pri" id="cpS">บันทึกรูป</button></div>`,m=>{
+    const q=s=>m.querySelector(s),share=()=>navigator.share({files:[f]}).catch(e=>{if(e.name!=='AbortError')toast('แชร์ไม่ได้ — แตะรูปค้างไว้แล้วเลือกบันทึก')});
+    q('#cpX').onclick=close;if(q('#cpH'))q('#cpH').onclick=share;
+    if(q('#cpC'))q('#cpC').onclick=()=>navigator.clipboard.write([new ClipboardItem({'image/png':bl})]).then(()=>toast('คัดลอกรูปแล้ว — กดวางในแชทลูกค้าได้เลย'),()=>toast('คัดลอกไม่ได้ — ใช้ปุ่มบันทึกรูปแทน'));
+    q('#cpS').onclick=()=>{if(ios&&sh){share();return}const a=document.createElement('a');a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();toast('บันทึกรูปแล้ว')};
+  });
+}
+function printCheck(b){printHTML(checkHTML(b))}
+function checkHTML(b,pic){
   const c=cfg(),s=netB(b),bd=billDisc(b),img=(c.mqr||c.promptpay)?qrData(ppPayload(c.mqr||c.promptpay,s)):null;
-  printHTML(slipHead(c)+`<div class="c">ใบแจ้งค่าอาหาร</div><div class="l"><span>${esc(tLabel(b.table))}${paxTxt(b)}</span><span>${dt(Date.now())}</span></div>${custSlip(b)}<div class="hr"></div>${slipItems(b)}<div class="hr"></div>${bd?`<div class="l"><span>รวม</span><span>${fm(sub(b))}</span></div><div class="l"><span>ส่วนลด${b.dt==='p'?' '+fm(b.dv)+'%':''}</span><span>-${fm(bd)}</span></div>`:''}<div class="l big"><span>ยอดรวม</span><span>${fm(s)}</span></div>${img?`<img class="qr" src="${img}" alt=""><div class="c">สแกนจ่ายพร้อมเพย์</div>`:''}`);
+  return slipHead(c)+`<div class="c">ใบแจ้งค่าอาหาร</div><div class="l"><span>${pic&&!b.table?'':esc(tLabel(b.table))}${paxTxt(b)}</span><span>${dt(Date.now())}</span></div>${custSlip(b)}<div class="hr"></div>${slipItems(b)}<div class="hr"></div>${bd?`<div class="l"><span>รวม</span><span>${fm(sub(b))}</span></div><div class="l"><span>ส่วนลด${b.dt==='p'?' '+fm(b.dv)+'%':''}</span><span>-${fm(bd)}</span></div>`:''}<div class="l big"><span>ยอดรวม</span><span>${fm(s)}</span></div>${img?`<img class="qr" src="${img}" alt=""><div class="c">สแกนจ่ายพร้อมเพย์</div>`:''}`;
 }
 function printKitchen(b,items){printHTML(`<div class="c big">ครัว · ${esc(tLabel(b.table))}${paxTxt(b)}</div><div class="c">${dt(Date.now())}</div>${custSlip(b,1)}<div class="hr"></div>${items.map(i=>`<div class="k"><b>${i.qty} ×</b> ${esc(i.name)}${i.note?`<div>  → ${esc(i.note)}</div>`:''}</div>`).join('')}<div class="hr"></div>`)}
 
@@ -837,6 +868,7 @@ function vBill(){
   <div class="bfoot"><div class="bdr"><button class="bdv" data-act="bdisc" ${b.items.length?'':'disabled'}>ส่วนลดท้ายบิล <u>${fm(+b.dv||0)}</u></button><span class="bdt"><button data-act="bdt" data-v="b" class="${b.dt==='p'?'':'on'}">฿</button><button data-act="bdt" data-v="p" class="${b.dt==='p'?'on':''}">%</button></span></div>${bd?`<div class="bsum"><span>ราคารวม ฿${fm(s)}</span><span>ลด −฿${fm(bd)}</span></div>`:''}<div class="tot"><span>${bd?'รวมสุทธิ':'รวม'}</span><span class="num">฿${fm(nt)}</span></div><div class="bacts">
   <button class="btn ${p?'pri':''}" data-act="send" ${p?'':'disabled'}>ส่งครัว${p?' ('+p+')':''}</button><button class="btn" data-act="kprint" ${b.items.length?'':'disabled'}>พิมพ์ใบสั่งครัว</button>
   <button class="btn" data-act="check" ${b.items.length?'':'disabled'}>พิมพ์ใบแจ้งยอด</button>${S.view==='sell'?`<button class="btn" data-act="hold" ${b.items.length?'':'disabled'}>พักบิล / ออเดอร์ใหม่</button>`:'<button class="btn" data-act="back">พักบิล</button>'}
+  <button class="btn" style="grid-column:1/-1" data-act="checkpic" ${b.items.length?'':'disabled'}>🖼️ ใบแจ้งยอดเป็นรูป (ส่งให้ลูกค้า)</button>
   ${b.src!=='online'&&!isDine(b.table)?`<button class="btn" style="grid-column:1/-1${ridO(b)&&!ridO(b).map?';border-color:var(--acc)':''}" data-act="ride" ${b.items.length?'':'disabled'}>🛵 ${ridO(b)?(ridO(b).status==='done'?'ไรเดอร์ส่งแล้ว':ridO(b).status==='delivering'?'ไรเดอร์กำลังไปส่ง':'อยู่ที่ไรเดอร์แล้ว')+(ridO(b).map?' · 📍มีหมุด':' · ยังไม่มีหมุด'):'ส่งไรเดอร์ (ลูกค้าโทร / ทักเพจ)'}</button>`:''}
   <button class="btn ok wide" data-act="pay" ${b.items.length?'':'disabled'}>ชำระเงิน ฿${fm(nt)} <small style="opacity:.7;font-weight:400">(F12)</small></button></div></div></div></div>
   <div class="mobar"><span>${nItems(b)} ชิ้น · ฿${fm(nt)}</span><a href="#billp">ดูบิล</a></div>`;
@@ -1399,6 +1431,7 @@ const A={
   send(){needT(()=>{const b=S.docs[S.bill];sendKitchen(b,S.view==='sell');if(S.view==='sell')nextOrder('ส่งครัวแล้ว · '+tLabel(b.table))})},
   hold(){needT(()=>{const b=S.docs[S.bill];nextOrder('พักบิล '+tLabel(b.table)+' แล้ว')})},
   check(){needT(()=>{const b=S.docs[S.bill];reqPrint(b,'c',0,()=>printCheck(b))})},
+  checkpic(){checkPic(S.docs[S.bill])},
   kprint(){needT(()=>A.kprint2())},
   kprint2(){const b=S.docs[S.bill];if(pendN(b)){sendKitchen(b,true);if(cfg().station){toast(viaStation()?'ส่งครัวแล้ว · พิมพ์ที่'+(cfg().stationName||'เครื่องพิมพ์หลัก'):'ส่งครัวแล้ว');return}}const it=b.items.filter(i=>i.kitchen&&i.status==='sent');reqPrint(b,'k',it.length,()=>printKitchen(b,it.length?it:b.items))},
   kprintb(id){const b=S.docs[id];reqPrint(b,'k',1,()=>printKitchen(b,b.items.filter(i=>i.status==='sent')))},
