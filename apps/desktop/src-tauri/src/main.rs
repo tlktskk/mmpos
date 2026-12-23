@@ -1,4 +1,4 @@
-// mmPOS desktop: the live web app (tlktskk.github.io/mmpos) in a window, plus native printing.
+// mmPOS desktop: the live web app (mmpos.pages.dev) in a window, plus native printing.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use base64::Engine;
@@ -7,7 +7,7 @@ use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::time::Duration;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
-const HOME: &str = "https://tlktskk.github.io/mmpos/";
+const HOME: &str = "https://mmpos.pages.dev/";
 const BRIDGE: &str = include_str!("../../../shared/bridge.js");
 
 /// Receipt printers must be on the shop's own network (same rule as the Windows print helper).
