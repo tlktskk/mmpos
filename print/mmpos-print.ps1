@@ -1,7 +1,7 @@
-# mmPOS Print Helper - receives print jobs from mmPOS (tlktskk.github.io/mmpos) and sends them to a network receipt printer (port 9100)
+# mmPOS Print Helper - receives print jobs from mmPOS (mmpos.pages.dev) and sends them to a network receipt printer (port 9100)
 $ErrorActionPreference = 'Stop'
 $Port = 9123
-$Allowed = @('https://tlktskk.github.io', 'https://kruapos.netlify.app')
+$Allowed = @('https://mmpos.pages.dev', 'https://tlktskk.github.io', 'https://kruapos.netlify.app')
 $LogFile = Join-Path $PSScriptRoot 'print.log'
 function Log($m) { try { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $m" | Out-File -FilePath $LogFile -Append -Encoding utf8 } catch {} }
 

@@ -4,7 +4,7 @@ $Dir = Join-Path $env:LOCALAPPDATA 'mmPOS\print'
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
 $src = if ($PSScriptRoot) { Join-Path $PSScriptRoot 'mmpos-print.ps1' } else { '' }
 if ($src -and (Test-Path $src)) { Copy-Item $src (Join-Path $Dir 'mmpos-print.ps1') -Force }
-else { Invoke-WebRequest -UseBasicParsing 'https://tlktskk.github.io/mmpos/print/mmpos-print.ps1' -OutFile (Join-Path $Dir 'mmpos-print.ps1') }
+else { Invoke-WebRequest -UseBasicParsing 'https://mmpos.pages.dev/print/mmpos-print.ps1' -OutFile (Join-Path $Dir 'mmpos-print.ps1') }
 $vbs = Join-Path $Dir 'start.vbs'
 $ps = Join-Path $Dir 'mmpos-print.ps1'
 Set-Content -Path $vbs -Encoding ASCII -Value "CreateObject(""WScript.Shell"").Run ""powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File """"$ps"""""", 0, False"
