@@ -79,7 +79,7 @@ function card(o){
   ${dn?'':`<div class="row">${o.phone?`<a class="b" href="tel:${esc(o.phone)}">📞 โทร ${esc(o.phone)}</a>`:'<span class="b" style="opacity:.6">ไม่มีเบอร์ — ถามร้าน</span>'}<a class="b" href="${esc(mapUrl(o))}" target="_blank" rel="noopener">🗺️ ${o.map?'เปิดหมุด':'ค้นแผนที่'}</a></div>
   ${D.pp&&!o.paid?`<div class="row"><button class="b" data-qr="${esc(o.id)}">📱 QR พร้อมเพย์ ฿${fm(due(o))} ให้ลูกค้าสแกน</button></div>`:''}
   <div class="row">${go?'':`<button class="b blue" data-go="${esc(o.id)}">รับของแล้ว ออกไปส่ง</button>`}${go&&!o.paid?'':`<button class="b ok" data-dn="${esc(o.id)}">${o.pod?'ส่งถึงแล้ว':'📷 ส่งถึงแล้ว'}</button>`}</div>
-  ${go&&!o.paid?`<div style="margin-top:14px;font-weight:700">ส่งถึงแล้ว ลูกค้าจ่ายแบบไหน?</div><div class="row" style="margin-top:6px"><button class="b ok" data-dn="${esc(o.id)}" data-pay="cash">💵 เงินสด</button><button class="b blue" data-dn="${esc(o.id)}" data-pay="transfer">📲 โอนแล้ว</button></div>${D.later?`<div class="row" style="margin-top:8px"><button class="b" data-dn="${esc(o.id)}" data-pay="later">⏳ ลูกค้าจะโอนทีหลัง</button></div>`:''}${o.pod?'':'<div style="color:var(--mute);font-size:15px;margin-top:6px;text-align:center">เลือกแล้วถ่ายรูปปิดงาน 1 รูป</div>'}`:''}`}</div>`;
+  ${go&&!o.paid?`<div style="margin-top:14px;font-weight:700">ส่งถึงแล้ว ลูกค้าจ่ายแบบไหน?</div><div class="row" style="margin-top:6px"><button class="b ok" data-dn="${esc(o.id)}" data-pay="cash">💵 เงินสด</button><button class="b blue" data-dn="${esc(o.id)}" data-pay="transfer">📲 โอนแล้ว</button></div>${D.later?`<div class="row" style="margin-top:8px"><button class="b" data-dn="${esc(o.id)}" data-pay="later">⏳ ลูกค้าจะโอนทีหลัง</button></div>`:''}${o.pod?'':'<div style="color:var(--mute);font-size:15px;margin-top:6px;text-align:center">เลือกแล้วถ่ายรูปปิดงาน 1 รูป</div>'}`:''}${go&&D.noshow?`<div class="row" style="margin-top:14px"><button class="b" style="border-color:var(--acc);color:var(--acc)" data-ns="${esc(o.id)}">🚫 ไม่มีคนรับ / ติดต่อไม่ได้</button></div>`:''}`}</div>`;
 }
 function render(err){
   $('#hN').textContent=(D.shop?D.shop+' · ':'')+'ไรเดอร์';
@@ -90,6 +90,7 @@ function render(err){
   <h2>วันนี้ส่งแล้ว ${dn.length} เที่ยว</h2>${dn.length?`<div class="c"><div class="sum"><span>เงินสดที่ต้องส่งร้าน</span><span>฿${fm(cash)}</span></div><div class="sum" style="color:var(--mute);font-weight:500"><span>ลูกค้าโอน</span><span>฿${fm(tr)}</span></div>${lt?`<div class="sum" style="color:var(--mute);font-weight:500"><span>ลูกค้าโอนทีหลัง (ไม่ต้องส่งเงิน)</span><span>฿${fm(lt)}</span></div>`:''}</div>`:''}${dn.map(card).join('')}`;
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>act1(b.dataset.go,'delivering',''));
   document.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{const o=D.orders.find(x=>x.id===b.dataset.dn);if(!o)return;const pay=b.dataset.pay,pn=pay==='cash'?'รับเงินสด':pay==='later'?'ยังไม่ได้เงิน ลูกค้าจะโอนทีหลัง':'ลูกค้าโอนแล้ว';const next=()=>{if(pay&&!o.paid){if(confirm('ปิดงาน '+o.name+' · '+pn+' ฿'+fm(due(o))+' ?'))act1(o.id,'done',pay)}else if(o.paid){if(confirm('ส่งถึง '+o.name+' แล้ว? (ลูกค้าโอนแล้ว)'))act1(o.id,'done','transfer')}else payAsk(o.id)};if(o.pod)next();else photoAsk(o,next)});
+  document.querySelectorAll('[data-ns]').forEach(b=>b.onclick=()=>{const o=D.orders.find(x=>x.id===b.dataset.ns);if(!o)return;const next=()=>{if(confirm('โทรหาลูกค้าและรอแล้วใช่ไหม?\nแจ้งร้านว่าไม่มีคนรับ แล้วนำอาหารกลับร้าน'))act1(o.id,'noshow','')};if(o.pod)next();else photoAsk(o,next,1)});
   document.querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>qrShow(b.dataset.qr));
 }
 function toast(t){const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#1d1f22;color:#fff;padding:10px 16px;border-radius:12px;z-index:20;font-weight:700';document.body.appendChild(d);setTimeout(()=>d.remove(),3500)}
@@ -97,8 +98,8 @@ function qrShow(id){const o=D.orders.find(x=>x.id===id),s=$('#sheet'),u=qrURL(D.
   s.innerHTML=`<div class="sh" style="text-align:center"><h2 style="margin:0">สแกนจ่าย ${esc(o.name)}</h2><div class="money" style="margin:4px 0 8px">฿${fm(due(o))}</div>${u?`<img src="${u}" alt="QR พร้อมเพย์" style="width:min(78vw,320px);display:block;margin:0 auto">`:'<p class="err">สร้าง QR ไม่ได้ (เน็ตไม่ดี?) ลองใหม่</p>'}
   <p style="color:var(--mute);margin:8px 0">ให้ลูกค้าสแกนด้วยแอปธนาคาร ยอดขึ้นเอง · ดูสลิปให้ยอดตรงก่อนกด "โอนแล้ว"</p><div class="row"><button class="b" data-x>ปิด</button></div></div>`;
   s.hidden=false;s.onclick=e=>{if(e.target===s||e.target.dataset.x!==undefined)s.hidden=true}}
-function photoAsk(o,next){const s=$('#sheet');let blob=null;
-  s.innerHTML=`<div class="sh"><h2 style="margin:0 0 6px">📷 ถ่ายรูปปิดงาน</h2><p style="margin:0 0 10px;color:var(--mute)">ถ่ายรูปอาหารที่ส่งถึง ${esc(o.name)} (เช่น ของที่หน้าบ้าน หรือตอนยื่นให้ลูกค้า) — ต้องมีรูปก่อนปิดงาน</p>
+function photoAsk(o,next,ns){const s=$('#sheet');let blob=null;
+  s.innerHTML=`<div class="sh"><h2 style="margin:0 0 6px">${ns?'📷 ถ่ายรูปเป็นหลักฐาน':'📷 ถ่ายรูปปิดงาน'}</h2><p style="margin:0 0 10px;color:var(--mute)">${ns?'ถ่ายรูปหน้าบ้านหรือจุดส่งที่ไปถึงแล้วไม่มีคนรับ — ร้านจะเห็นรูปนี้':`ถ่ายรูปอาหารที่ส่งถึง ${esc(o.name)} (เช่น ของที่หน้าบ้าน หรือตอนยื่นให้ลูกค้า) — ต้องมีรูปก่อนปิดงาน`}</p>
   <div id="pv" style="display:none;margin-bottom:10px"><img id="pvi" alt="รูปปิดงาน" style="width:100%;max-height:45vh;object-fit:contain;border-radius:12px;background:#000"></div>
   <label class="b blue" style="display:flex;justify-content:center;align-items:center;margin-bottom:8px"><span id="pvl">📷 เปิดกล้องถ่ายรูป</span><input type="file" id="pf" accept="image/*" capture="environment" hidden></label>
   <div class="row"><button class="b" data-x>ยกเลิก</button><button class="b ok" id="pok" disabled>ใช้รูปนี้ →</button></div><p id="pst" style="margin:8px 0 0;color:var(--mute);text-align:center"></p></div>`;
@@ -120,7 +121,7 @@ function payAsk(id){const o=D.orders.find(x=>x.id===id),s=$('#sheet');
   s.hidden=false;s.onclick=e=>{if(e.target===s||e.target.dataset.x!==undefined){s.hidden=true}};
   s.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{s.hidden=true;act1(id,'done',b.dataset.p)});
 }
-async function act1(id,st,pay){if(busy)return;busy=true;try{const r=await rpc('rider_set',{k:K,oid:id,st,pay});if(r&&r.no)toast('ปิดบิลแล้ว เลขที่ '+r.no)}catch(e){alert(e.message==='state'?'ออเดอร์นี้ถูกอัปเดตไปแล้ว':e.message==='photo'?'ต้องถ่ายรูปปิดงานก่อน':'บันทึกไม่ได้ ลองใหม่')}busy=false;load()}
+async function act1(id,st,pay){if(busy)return;busy=true;try{const r=await rpc('rider_set',{k:K,oid:id,st,pay});if(st==='noshow')toast('แจ้งร้านแล้ว — นำอาหารกลับร้าน');else if(r&&r.no)toast('ปิดบิลแล้ว เลขที่ '+r.no)}catch(e){alert(e.message==='state'?'ออเดอร์นี้ถูกอัปเดตไปแล้ว':e.message==='photo'?'ต้องถ่ายรูปปิดงานก่อน':'บันทึกไม่ได้ ลองใหม่')}busy=false;load()}
 async function load(){
   if(!K){render('ลิงก์ไม่ครบ — ขอลิงก์ไรเดอร์จากร้าน');return}
   try{D=await rpc('rider_orders',{k:K})}catch(e){render(e.message==='key'?'ลิงก์นี้ใช้ไม่ได้แล้ว — ขอลิงก์ใหม่จากร้าน':'เชื่อมต่อไม่ได้ กำลังลองใหม่…');return}
