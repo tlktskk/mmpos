@@ -196,7 +196,7 @@ const fm=n=>(+n||0).toLocaleString('th-TH',{maximumFractionDigits:2});
 const r3=n=>Math.round((+n||0)*1000)/1000;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 /* หลายร้านในโปรแกรมเดียว: ร้านหลักใช้คีย์เดิม ร้านอื่นแยกที่เก็บข้อมูลในเครื่องด้วยคำนำหน้า */
-const SHOPC={s2:{name:'ร้านที่ 2',url:'https://wfyprqennqhzlynpnvld.supabase.co',key:'sb_publishable__xVYL9Iita-aMLiHhIgvBA_E6IsxznL'}};
+const SHOPC={s2:{name:'หน้าอู่',url:'https://wfyprqennqhzlynpnvld.supabase.co',key:'sb_publishable__xVYL9Iita-aMLiHhIgvBA_E6IsxznL'}};
 const SH=(()=>{try{const q=new URLSearchParams(location.search).get('shop');if(q!=null){if(SHOPC[q])localStorage.setItem('rpos_shop',q);else localStorage.removeItem('rpos_shop');const u=new URL(location.href);u.searchParams.delete('shop');history.replaceState(null,'',u.pathname+u.search)}const v=localStorage.getItem('rpos_shop');return SHOPC[v]?v:''}catch(e){return ''}})();
 const LK=k=>SH?SH+':'+k:k;
 const LS={get(k,d){try{const v=localStorage.getItem(LK(k));return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(LK(k),JSON.stringify(v))}catch(e){toast('บันทึกในเครื่องไม่ได้ (พื้นที่เต็ม?) — สำรองข้อมูลแล้วล้างบิลเก่า')}}};
