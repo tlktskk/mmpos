@@ -54,11 +54,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
-/** mmPOS for Android: the live web app (tlktskk.github.io/mmpos) in a WebView, plus native printing. */
+/** mmPOS for Android: the live web app (mmpos.pages.dev) in a WebView, plus native printing. */
 public class MainActivity extends Activity {
-    static final String HOME = "https://tlktskk.github.io/mmpos/";
-    static final String ORIGIN = "https://tlktskk.github.io";
-    static final String PATH = "/mmpos/";
+    static final String HOME = "https://mmpos.pages.dev/";
+    static final String ORIGIN = "https://mmpos.pages.dev";
+    static final String PATH = "/";
     /** Receipt printers must be on the shop's own network, like the Windows print helper requires. */
     static final Pattern LAN = Pattern.compile("^(192\\.168|10|172\\.(1[6-9]|2\\d|3[01]))\\.\\d{1,3}\\.\\d{1,3}(\\.\\d{1,3})?$");
 
@@ -122,8 +122,8 @@ public class MainActivity extends Activity {
     }
 
     static boolean isApp(Uri u) {
-        return "https".equals(u.getScheme()) && "tlktskk.github.io".equals(u.getHost())
-                && u.getPath() != null && (u.getPath().equals("/mmpos") || u.getPath().startsWith(PATH));
+        return "https".equals(u.getScheme()) && "mmpos.pages.dev".equals(u.getHost())
+                && u.getPath() != null && (u.getPath().isEmpty() || u.getPath().equals(PATH) || u.getPath().equals("/index.html"));
     }
 
     boolean online() {
