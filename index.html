@@ -226,7 +226,7 @@ const nItems=b=>b.items.reduce((a,i)=>a+i.qty,0);
 const pendN=b=>b.items.filter(i=>i.status==='new').reduce((a,i)=>a+i.qty,0);
 let pT=0;
 function persist(){clearTimeout(pT);pT=setTimeout(()=>{LS.set('rpos_docs',Object.fromEntries(Object.entries(S.docs).filter(([k,d])=>d._u||d.kind!=='bill')));LS.set('rpos_dirty',[...S.dirty])},150)}
-function put(d,quiet){if(d.kind==='bill'&&d.status==='open'&&(d.dv||d.disc))d.disc=billDisc(d);d._u=Math.max(Date.now(),(d._u||0)+1);d.shop=d.shop||S.shop;S.docs[d.id]=d;S.dirty.add(d.id);persist();push();stationRun();if(!quiet)soft()}
+function put(d,quiet){if(d.kind==='bill'&&d.status==='open'&&(d.dv||d.disc))d.disc=billDisc(d);d._u=Math.max(Date.now(),(d._u||0)+1);d.shop=d.shop||S.shop;S.docs[d.id]=d;S.dirty.add(d.id);if(d.kind==='bill'&&d.rid)ridSync(d);persist();push();stationRun();if(!quiet)soft()}
 function del(d){d._del=true;put(d)}
 function merge(d){if(!d||!d.id)return false;const l=S.docs[d.id];if(!l||(d._u||0)>(l._u||0)){S.docs[d.id]=d;return true}return false}
 
@@ -283,7 +283,7 @@ async function pull(){
   LS.set('rpos_since',max);
   persist();
   if(!S.chan)S.chan=S.sb.channel('pos_docs').on('postgres_changes',{event:'*',schema:'public',table:'pos_docs'},p=>{if(p.new&&p.new.data&&merge(p.new.data)){persist();remote()}}).subscribe(st=>{if(st==='SUBSCRIBED')catchUp()});
-  S.cs='online';await push();render();stationRun();
+  S.cs='online';ooAlert();readyAlert();slipAlert();pinAlert();chatAlert();await push();render();stationRun();
 }
 let pushing=false,again=false;
 async function push(){
@@ -321,7 +321,7 @@ async function catchUp(){
   cuB=false;
 }
 setInterval(catchUp,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)catchUp()});addEventListener('online',catchUp);addEventListener('focus',catchUp);
-function remote(){stationRun();ooAlert();readyAlert();slipAlert();chatAlert();const k=kCount();if(S.view==='kitchen'&&S.lastK>=0&&k>S.lastK){beep();if(KDS())setTimeout(()=>sayTH('มีออเดอร์ใหม่'),1400)}soft()}
+function remote(){stationRun();ooAlert();readyAlert();slipAlert();pinAlert();chatAlert();const k=kCount();if(S.view==='kitchen'&&S.lastK>=0&&k>S.lastK){beep();if(KDS())setTimeout(()=>sayTH('มีออเดอร์ใหม่'),1400)}soft()}
 window.addEventListener('storage',e=>{if(e.key!==LK('rpos_docs')||!e.newValue)return;try{const r=JSON.parse(e.newValue);let ch=false;for(const id in r)ch=merge(r[id])||ch;if(ch)remote()}catch(_){}});
 
 /* ---------- ตัวช่วยหน้าจอ ---------- */
@@ -512,13 +512,53 @@ function paxModal(){const b=S.docs[S.bill];if(!b)return;const n=+b.pax||0;
 const tLabel=t=>!t?'ยังไม่เลือกโต๊ะ':/^(กลับบ้าน|รับเอง ·|ส่ง ·|จอง ·)/.test(t)?t:'โต๊ะ '+t;
 const ooNew=()=>list('oorder').filter(o=>o.status==='new');
 const ORDER_URL=()=>'https://mummao.pages.dev/'+(SH?'?s='+SH:'');
+/* ---------- 🛵 ส่งไรเดอร์: ออเดอร์จากโทรศัพท์/เพจ ที่ร้านคีย์เอง → ออเดอร์ส่ง (src:'pos') ผูกกับบิล ---------- */
+const ridO=b=>{const o=b&&b.rid&&S.docs[b.rid];return o&&!o._del&&o.status!=='rejected'?o:null};
+const billLines=b=>b.items.map(i=>({q:i.qty,name:i.name+(i.note?' ('+i.note+')':''),price:i.price}));
+function ridSync(b){const o=ridO(b);if(!o||o.status==='done')return;
+  if(b._del||b.status==='void'){Object.assign(o,{status:'rejected',why:'ร้านยกเลิกบิล'});put(o,true);return}
+  if(b.status!=='open')return;const L=billLines(b);if(JSON.stringify(L)!==JSON.stringify(o.lines)){o.lines=L;o.total=sub(b);put(o,true)}}
+const PIN_URL=id=>'https://mummao.pages.dev/?'+(SH?'s='+SH+'&':'')+'pin='+id;
+/* รับลิงก์ Google/Apple Maps หรือพิกัด → ลิงก์แผนที่ · '' = ไม่ได้ใส่ · null = อ่านไม่ได้ */
+function mapFrom(t){t=String(t||'').trim();if(!t)return '';const mk=(a,b)=>{a=+a;b=+b;return a>=5&&a<=21&&b>=97&&b<=106?'https://maps.google.com/?q='+a.toFixed(6)+','+b.toFixed(6):null};
+  let m=t.match(/^\(?\s*(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*\)?$/);if(m)return mk(m[1],m[2]);
+  m=t.match(/https?:\/\/[^\s<>"']+/);if(!m)return null;let u;try{u=new URL(m[0]);if(/(^|\.)facebook\.com$/.test(u.hostname)&&u.searchParams.get('u'))u=new URL(u.searchParams.get('u'))}catch(e){return null}
+  if(!/^(maps\.app\.goo\.gl|goo\.gl|g\.co|maps\.apple\.com|maps\.apple|((www|maps)\.)?google\.(com|co\.th))$/.test(u.hostname))return null;u.protocol='https:';
+  let d;try{d=decodeURIComponent(u.href)}catch(e){d=u.href}const c=d.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||d.match(/[?&](?:q|query|ll|destination|daddr|coordinate)=(?:loc:)?(-?\d+\.\d+),\s*\+?(-?\d+\.\d+)/)||d.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if(c){const x=mk(c[1],c[2]);if(x)return x}return u.href.length<=400?u.href:null}
+const telD=t=>String(t||'').replace(/\D/g,'').replace(/^66(?=\d{9}$)/,'0');
+function oldCust(tel,skip){const d=telD(tel);if(d.length<9)return null;return list('oorder').filter(o=>o.id!==skip&&o.type==='deliv'&&telD(o.phone)===d).sort((a,b)=>b.at-a.at).reduce((r,o)=>r?(r.map||!o.map||o.addr!==r.addr?r:Object.assign(r,{map:o.map})):{name:o.name,addr:o.addr,map:o.map||''},null)}
+function rideModal(id){let b=S.docs[id||S.bill];if(!b||!b.items.length)return;const o=ridO(b)||{},c=b.cust||{},v=k=>o[k]!=null?o[k]:c[k]||'';
+  modal(`<h2>🛵 ส่งไรเดอร์ · ฿${fm(netB(b))}</h2>${cfg().rkey?'':'<p style="color:var(--acc)">ยังไม่มีลิงก์ไรเดอร์ — สร้างในหน้าตั้งค่าก่อน ไรเดอร์ถึงจะเห็นออเดอร์</p>'}
+  <label for="rT">เบอร์โทรลูกค้า</label><input id="rT" inputmode="numeric" maxlength="15" value="${esc(v('phone'))}" autocomplete="off"><div id="rOld"></div>
+  <label for="rN">ชื่อลูกค้า</label><input id="rN" maxlength="60" value="${esc(v('name'))}" autocomplete="off">
+  <label for="rA">ที่อยู่ / จุดสังเกต</label><textarea id="rA" rows="2" maxlength="300">${esc(v('addr'))}</textarea>
+  <label for="rM">หมุดแผนที่ (วางลิงก์ Google Maps หรือพิกัด — ไม่มีให้เว้นว่าง)</label><input id="rM" value="${esc(v('map'))}" autocomplete="off" placeholder="https://maps.app.goo.gl/…"><small id="rMs"></small>
+  <label for="rW">ฝากบอกไรเดอร์</label><input id="rW" maxlength="200" value="${esc(v('note'))}" autocomplete="off">
+  <div class="acts">${o.id?'<button class="btn danger" id="rD">ยกเลิกส่งไรเดอร์</button>':''}<button class="btn" id="rC">ปิด</button><button class="btn pri" id="rS">${o.id?'บันทึก':pendN(b)?'ส่งไรเดอร์ + ส่งครัว':'ส่งไรเดอร์'}</button></div>`,m=>{
+    const q=s=>m.querySelector(s),T=q('#rT'),N=q('#rN'),A_=q('#rA'),M=q('#rM'),ms=()=>{const x=mapFrom(M.value);q('#rMs').innerHTML=x?`<a href="${esc(x)}" target="_blank" rel="noopener" style="color:var(--ok)">✓ มีหมุด — แตะเพื่อเช็กในแผนที่</a>`:x===null?'<span style="color:var(--acc)">อ่านลิงก์นี้ไม่ได้ — ใช้ลิงก์จาก Google Maps หรือพิกัด เช่น 14.9727, 102.0993</span>':'<span class="muted">ไม่มีหมุดก็ส่งได้ — หน้าถัดไปมีลิงก์ขอหมุดจากลูกค้า</span>'};
+    const old=()=>{const r=oldCust(T.value,o.id),h=q('#rOld');if(!r||(r.name===N.value&&r.addr===A_.value&&(!r.map||r.map===M.value))){h.innerHTML='';return}
+      h.innerHTML=`<button class="btn" type="button" style="width:100%;margin-top:8px;text-align:left;height:auto">👤 ลูกค้าเก่า: <b>${esc(r.name)}</b>${r.addr?' · '+esc(r.addr):''}${r.map?' · 📍มีหมุด':''}<br><small>แตะเพื่อใช้ข้อมูลเดิม</small></button>`;h.firstChild.onclick=()=>{N.value=r.name;A_.value=r.addr;if(r.map)M.value=r.map;h.innerHTML='';ms()}};
+    T.oninput=old;M.oninput=ms;ms();old();q('#rC').onclick=close;
+    if(q('#rD'))q('#rD').onclick=async()=>{close();if(!await ask('ยกเลิกส่งไรเดอร์? บิลยังอยู่ แต่ออเดอร์จะหายจากหน้าไรเดอร์','ยกเลิกส่ง'))return;const x=S.docs[o.id];Object.assign(x,{status:'rejected',why:'ร้านยกเลิกส่ง'});put(x,true);delete b.rid;delete b.cust;b.table='';put(b);toast('ยกเลิกส่งไรเดอร์แล้ว')};
+    q('#rS').onclick=()=>{b=S.docs[b.id]||b;const map=mapFrom(M.value),name=N.value.trim(),addr=A_.value.trim(),phone=T.value.trim(),note=q('#rW').value.trim();
+      if(map===null){toast('ลิงก์แผนที่ไม่ถูกต้อง');return}if(!name){toast('ใส่ชื่อลูกค้า');N.focus();return}if(!addr&&!map&&telD(phone).length<9){toast('ใส่เบอร์โทร ที่อยู่ หรือหมุด อย่างน้อย 1 อย่าง');return}
+      const now=Date.now(),nw=!o.id,cur=nw?{id:'oo_'+[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join(''),kind:'oorder',shop:S.shop,type:'deliv',src:'pos',status:'accepted',bill:b.id,at:now,acAt:now,items:[],table:'',time:'',pax:0,map:''}:S.docs[o.id];
+      const chg=(cur.map||'')!==map&&!(cur.map!==(o.map||'')&&map===(o.map||''));Object.assign(cur,{name,addr,phone,note,lines:billLines(b),total:sub(b)});if(chg)Object.assign(cur,{map,pinAt:now,pinBy:'s'});
+      if(b.items.length&&b.items.every(i=>i.status==='done'))cur.kst=cur.kst||'ready';
+      close();put(cur,true);b.rid=cur.id;b.table='ส่ง · '+name;b.cust={type:'deliv',name,phone,addr,map:cur.map,note};if(nw&&pendN(b))sendKitchen(b,true);else put(b);render();
+      if(!cur.map)pinAskModal(cur.id,nw);else toast(nw?'ส่งไปที่ไรเดอร์แล้ว 🛵':'บันทึกแล้ว')}})}
+function pinTxt(id){return 'รบกวนกดลิงก์นี้ตอนอยู่ที่จุดรับอาหาร แล้วกด "ส่งตำแหน่ง" 1 ครั้ง ไรเดอร์จะไปถูกบ้านครับ\n'+PIN_URL(id)}
+function pinAskModal(id,nw){modal(`<h2>${nw?'ส่งไปที่ไรเดอร์แล้ว 🛵':'ขอหมุดจากลูกค้า'}</h2><div id="pinW"><b>ยังไม่มีหมุด</b> — ส่งลิงก์นี้ให้ลูกค้าทางเพจ / LINE / SMS ลูกค้ากดครั้งเดียว หมุดจะเข้าหน้าไรเดอร์เอง</div>
+  <textarea readonly rows="4" id="pinT" style="margin-top:10px">${esc(pinTxt(id))}</textarea><div class="acts"><button class="btn" id="pnX">ปิด</button><button class="btn pri" id="pnC">คัดลอกข้อความ</button></div>`,m=>{
+    m.querySelector('#pnX').onclick=close;m.querySelector('#pnC').onclick=()=>{const t=m.querySelector('#pinT');navigator.clipboard.writeText(t.value).then(()=>toast('คัดลอกแล้ว — วางในแชทลูกค้าได้เลย'),()=>{t.focus();t.select();toast('กดค้างที่ข้อความแล้วเลือกคัดลอก')})}})}
 function custSlip(b,k){const c=b.cust;if(!c)return '';const L=[];
   if(c.name||c.phone)L.push(esc([c.name,c.phone].filter(Boolean).join(' · ')));if(c.time)L.push((c.type==='dine'?'มาถึง: ':'มารับ: ')+esc(c.time)+(c.pax?' · '+c.pax+' คน':''));
   if(c.addr&&!k)L.push('ส่ง: '+esc(c.addr));if(c.map&&!k)L.push('มีหมุดแผนที่ในระบบ');if(c.note)L.push('หมายเหตุ: '+esc(c.note));
   return L.length?`<div class="hr"></div>${L.map(x=>`<div${k?' class="k"':''}>${x}</div>`).join('')}`:''}
-function custBox(b){const c=b.cust;if(!c)return '';return `<div class="cbox">${esc([c.name,c.phone].filter(Boolean).join(' · '))}${c.phone?` <a href="tel:${esc(c.phone)}">โทร</a>`:''}${c.time?`<br>${c.type==='dine'?'มาถึง':'มารับ'}: ${esc(c.time)}${c.pax?' · '+c.pax+' คน':''}`:''}${c.addr?`<br>ส่ง: ${esc(c.addr)}`:''}${c.map?` <a href="${esc(c.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}${c.note?`<br>หมายเหตุ: ${esc(c.note)}`:''}</div>`}
+function custBox(b){const ro=ridO(b),c=ro?Object.assign({},b.cust,{map:ro.map}):b.cust;if(!c)return '';return `<div class="cbox">${esc([c.name,c.phone].filter(Boolean).join(' · '))}${c.phone?` <a href="tel:${esc(c.phone)}">โทร</a>`:''}${c.time?`<br>${c.type==='dine'?'มาถึง':'มารับ'}: ${esc(c.time)}${c.pax?' · '+c.pax+' คน':''}`:''}${c.addr?`<br>ส่ง: ${esc(c.addr)}`:''}${c.map?` <a href="${esc(c.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}${c.note?`<br>หมายเหตุ: ${esc(c.note)}`:''}</div>`}
 function ooOpts(m,sel){const o=[],at={};(sel||[]).forEach(([g,i])=>{const G=(m.groups||[])[g],O=G&&G.opts&&G.opts[i];if(!O)return;const key=g+'.'+i;if(at[key]!=null){if(G.multi)o[at[key]].k=Math.min(20,o[at[key]].k+1);return}at[key]=o.length;o.push({n:O.n,p:+O.p||0,s:O.s||'',q:+O.q||0,multi:!!G.multi,k:1})});return o}
-function ooLines(o){return o.items.map(it=>{const m=S.docs[it.m];if(!m||m._del)return {miss:true,q:it.q,name:'(เมนูถูกลบ)',price:0,n:it.n};const op=ooOpts(m,it.o);
+function ooLines(o){if(o.src==='pos')return (o.lines||[]).map(l=>({q:l.q,name:l.name,price:l.price}));return o.items.map(it=>{const m=S.docs[it.m];if(!m||m._del)return {miss:true,q:it.q,name:'(เมนูถูกลบ)',price:0,n:it.n};const op=ooOpts(m,it.o);
   return {q:it.q,n:it.n,price:optPrice(m,op),name:optName(m,op)}})}
 let lastO=-1;
 function ooAlert(){const n=ooNew().length;if(lastO>=0&&n>lastO){ooBeep();toast('มีออเดอร์ออนไลน์ใหม่!')}lastO=n}
@@ -544,7 +584,7 @@ const SLU={};function slipImgs(){if(!S.sb)return;document.querySelectorAll('img[
 const CHR=LS.get('rpos_chr',{}),CHD={};
 function chatUnread(o){const c=o.chat||[],r=CHR[o.id]||0;return c.filter(m=>m.f==='c'&&m.at>r).length}
 const CHQ=['รับทราบครับ','กำลังทำให้ครับ','อีกประมาณ 10 นาทีครับ','ไรเดอร์ออกไปส่งแล้วครับ','ขออภัยครับ เมนูนี้หมด'];
-function chatBlock(o){const c=o.chat||[],open=['new','accepted','ready','delivering'].includes(o.status);if(!c.length&&!open)return '';const un=chatUnread(o);
+function chatBlock(o){if(o.src==='pos')return '';const c=o.chat||[],open=['new','accepted','ready','delivering'].includes(o.status);if(!c.length&&!open)return '';const un=chatUnread(o);
   return `<div class="och${un?' un':''}"><b>💬 แชทกับลูกค้า${un?` <span class="cbad">ใหม่ ${un}</span>`:''}</b>${c.length?`<div class="cmsg">${c.map(m=>`<div class="cm ${m.f}"><span>${esc(m.t)}</span><small>${m.f==='c'?esc(o.name||'ลูกค้า')+' · ':'ร้าน · '}${hm(m.at)}</small></div>`).join('')}</div>`:'<div class="muted" style="font-size:14px">ยังไม่มีข้อความ</div>'}
   ${open?`<div class="cq">${CHQ.map(q=>`<button class="btn sm" data-act="chq" data-v="${o.id}|${esc(q)}">${esc(q)}</button>`).join('')}</div><div class="cin"><input data-ci="${o.id}" maxlength="300" placeholder="พิมพ์ตอบลูกค้า…" value="${esc(CHD[o.id]||'')}" enterkeyhint="send"><button class="btn pri" data-act="chs" data-v="${o.id}">ส่ง</button></div>`:''}</div>`}
 async function chatSend(oid,txt){txt=String(txt||'').trim();if(!txt)return;if(!S.sb||S.cs==='login'){toast('ต้องล็อกอินคลาวด์ก่อน ถึงจะตอบแชทได้');return}
@@ -554,9 +594,11 @@ document.addEventListener('input',e=>{const ci=e.target.dataset&&e.target.datase
 document.addEventListener('keydown',e=>{const ci=e.target.dataset&&e.target.dataset.ci;if(ci&&e.key==='Enter'&&!e.isComposing){e.preventDefault();chatSend(ci,e.target.value)}});
 let chSeen=null;function chatAlert(){if(KDS())return;const L=list('oorder').flatMap(o=>(o.chat||[]).filter(m=>m.f==='c').map(m=>o.id+':'+m.at));
   if(chSeen&&L.some(k=>!chSeen.has(k))){beep();setTimeout(()=>sayTH('ลูกค้าส่งข้อความ'),1400)}chSeen=new Set(L)}
-let slSeen=null;function slipAlert(){if(KDS())return;const L=list('oorder').filter(slipPend).map(o=>o.id+':'+o.slipAt);
+let slSeen=null;let pnSeen=null;function pinAlert(){if(KDS())return;const L=list('oorder').filter(o=>o.pinBy==='c'&&o.pinAt).map(o=>o.id+':'+o.pinAt);
+  if(pnSeen&&L.some(k=>!pnSeen.has(k))){beep();toast('📍 ลูกค้าส่งหมุดมาแล้ว');setTimeout(()=>sayTH('ลูกค้าส่งหมุดแล้ว'),1400);const pb=document.querySelector('#pinW');if(pb){pb.innerHTML='<b style="color:var(--ok)">📍 ลูกค้าส่งหมุดมาแล้ว ✓ ไรเดอร์เห็นแล้ว</b>'}}pnSeen=new Set(L)}
+function slipAlert(){if(KDS())return;const L=list('oorder').filter(slipPend).map(o=>o.id+':'+o.slipAt);
   if(slSeen&&L.some(k=>!slSeen.has(k))){beep();setTimeout(()=>sayTH('ลูกค้าส่งสลิปโอนเงิน'),1400)}slSeen=new Set(L)}
-function ooCard(o,kd){{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);return `<div class="oo ${o.status==='new'?'new':''}"><h3><span>${o.type==='table'?'โต๊ะ '+esc(o.table):esc(OTYPE[o.type])+' · '+esc(o.name)}</span><small class="muted" style="font-size:14px">#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)} · ${mins(o.at)}</small></h3>
+function ooCard(o,kd){{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);return `<div class="oo ${o.status==='new'?'new':''}"><h3><span>${o.type==='table'?'โต๊ะ '+esc(o.table):esc(OTYPE[o.type])+' · '+esc(o.name)+(o.src==='pos'?' <span class="st sent">โทร/เพจ</span>':'')}</span><small class="muted" style="font-size:14px">#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)} · ${mins(o.at)}</small></h3>
   ${o.type!=='table'?`<div class="cbox">${esc(o.phone)} <a href="tel:${esc(o.phone)}">โทร</a>${o.time?`<br>${o.type==='dine'?'<b>มาถึง: '+esc(o.time)+'</b>'+(o.pax?' · '+o.pax+' คน':''):'มารับ: '+esc(o.time)}`:''}${o.addr?`<br>ส่ง: ${esc(o.addr)}`:''}${o.map?` <a href="${esc(o.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}</div>`:''}
   <ul>${L.map(l=>`<li${l.miss?' style="color:var(--acc)"':''}><b>${l.q} ×</b> ${esc(l.name)}${l.n?` <i class="muted">(${esc(l.n)})</i>`:''}</li>`).join('')}</ul>
   ${o.note?`<div><b>ฝากบอก:</b> ${esc(o.note)}</div>`:''}${o.type==='deliv'&&(o.rout||o.rdone)?`<div style="color:var(--ok);font-weight:700">🛵 ${o.rdone?'ไรเดอร์ส่งแล้ว '+hm(o.rdone)+' · '+(o.rpay==='transfer'?'ลูกค้าโอน':'เก็บเงินสด')+(o.billNo?' · ปิดบิล '+o.billNo:''):'ไรเดอร์ออกไปส่งแล้ว '+hm(o.rout)}</div>`:''}${o.pod?`<div><a href="#" data-act="podv" data-v="${esc(o.pod)}">📷 ดูรูปปิดงานไรเดอร์${o.podAt?' · '+hm(o.podAt):''}</a></div>`:''}<div><b>รวม ฿${fm(tot)}</b> ${o.why?`<span style="color:var(--acc)">· ${esc(o.why)}</span>`:''}</div>
@@ -564,7 +606,8 @@ function ooCard(o,kd){{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);r
   <div class="acts">${o.status==='new'?`<button class="btn ok" data-act="ooacc" data-v="${o.id}">${o.type==='dine'?'รับจอง (ยังไม่ส่งครัว)':'รับออเดอร์ + ส่งครัว'}</button><button class="btn danger" data-act="oorej" data-v="${o.id}">ปฏิเสธ</button>`:''}
   ${!kd&&o.status==='accepted'&&o.type==='pick'?`<button class="btn pri" data-act="oost" data-v="${o.id}|ready">แจ้งลูกค้า: พร้อมให้มารับ</button>`:''}
   ${o.status==='accepted'&&o.type==='dine'&&o.bill&&S.docs[o.bill]&&S.docs[o.bill].items.some(i=>i.status==='new')?`<button class="btn pri" data-act="oocook" data-v="${o.id}">ลูกค้าใกล้มาถึง — ส่งครัว</button>`:''}
-  ${!kd&&o.status==='accepted'&&o.type==='deliv'?`<button class="btn pri" data-act="oost" data-v="${o.id}|delivering">แจ้งลูกค้า: กำลังไปส่ง</button>`:''}
+  ${!kd&&o.status==='accepted'&&o.type==='deliv'?`<button class="btn pri" data-act="oost" data-v="${o.id}|delivering">${o.src==='pos'?'ไรเดอร์ออกไปส่งแล้ว':'แจ้งลูกค้า: กำลังไปส่ง'}</button>`:''}
+  ${!kd&&o.src==='pos'&&['accepted','ready','delivering'].includes(o.status)?`<button class="btn" data-act="ride" data-v="${o.bill}">📍 ${o.map?'แก้ที่อยู่ / หมุด':'ยังไม่มีหมุด — ใส่หมุด'}</button>`:''}
   ${!kd&&o.bill&&S.docs[o.bill]&&S.docs[o.bill].status==='open'?`<button class="btn" data-act="bill" data-v="${o.bill}">เปิดบิล / เก็บเงิน</button>`:''}
   ${!kd&&['accepted','ready','delivering'].includes(o.status)?`<button class="btn" data-act="oost" data-v="${o.id}|done">เสร็จแล้ว</button>`:''}</div></div>`}}
 function vOnline2(c,nw,act,old,card){
@@ -794,6 +837,7 @@ function vBill(){
   <div class="bfoot"><div class="bdr"><button class="bdv" data-act="bdisc" ${b.items.length?'':'disabled'}>ส่วนลดท้ายบิล <u>${fm(+b.dv||0)}</u></button><span class="bdt"><button data-act="bdt" data-v="b" class="${b.dt==='p'?'':'on'}">฿</button><button data-act="bdt" data-v="p" class="${b.dt==='p'?'on':''}">%</button></span></div>${bd?`<div class="bsum"><span>ราคารวม ฿${fm(s)}</span><span>ลด −฿${fm(bd)}</span></div>`:''}<div class="tot"><span>${bd?'รวมสุทธิ':'รวม'}</span><span class="num">฿${fm(nt)}</span></div><div class="bacts">
   <button class="btn ${p?'pri':''}" data-act="send" ${p?'':'disabled'}>ส่งครัว${p?' ('+p+')':''}</button><button class="btn" data-act="kprint" ${b.items.length?'':'disabled'}>พิมพ์ใบสั่งครัว</button>
   <button class="btn" data-act="check" ${b.items.length?'':'disabled'}>พิมพ์ใบแจ้งยอด</button>${S.view==='sell'?`<button class="btn" data-act="hold" ${b.items.length?'':'disabled'}>พักบิล / ออเดอร์ใหม่</button>`:'<button class="btn" data-act="back">พักบิล</button>'}
+  ${b.src!=='online'&&!isDine(b.table)?`<button class="btn" style="grid-column:1/-1${ridO(b)&&!ridO(b).map?';border-color:var(--acc)':''}" data-act="ride" ${b.items.length?'':'disabled'}>🛵 ${ridO(b)?(ridO(b).status==='done'?'ไรเดอร์ส่งแล้ว':ridO(b).status==='delivering'?'ไรเดอร์กำลังไปส่ง':'อยู่ที่ไรเดอร์แล้ว')+(ridO(b).map?' · 📍มีหมุด':' · ยังไม่มีหมุด'):'ส่งไรเดอร์ (ลูกค้าโทร / ทักเพจ)'}</button>`:''}
   <button class="btn ok wide" data-act="pay" ${b.items.length?'':'disabled'}>ชำระเงิน ฿${fm(nt)} <small style="opacity:.7;font-weight:400">(F12)</small></button></div></div></div></div>
   <div class="mobar"><span>${nItems(b)} ชิ้น · ฿${fm(nt)}</span><a href="#billp">ดูบิล</a></div>`;
 }
@@ -899,7 +943,7 @@ function payModal(){
       const pr=m.querySelector('#pP').checked;close();
       if(pendN(b))sendKitchen(b,true);
       Object.assign(b,{wantR:pr&&!!cfg().station,status:'paid',paidAt:Date.now(),no:nextNo(),disc,total:tot(),pay:method,recv:method==='cash'?(r||tot()):tot()});
-      applyStock(b,1);put(b);list('oorder').filter(o=>o.bill===b.id&&!['done','rejected'].includes(o.status)).forEach(o=>{o.status='done';put(o,true)});
+      applyStock(b,1);put(b);list('oorder').filter(o=>o.bill===b.id&&!['done','rejected'].includes(o.status)).forEach(o=>{if(o.src==='pos'&&method==='qr'){o.slipOk=Date.now();setTimeout(()=>toast('ลูกค้าโอนแล้ว — ไรเดอร์จะเห็นว่าไม่ต้องเก็บเงิน'),600)}else o.status='done';put(o,true)});
       if(pr!==c.rPrint)put(Object.assign({id:'cfg_'+S.shop,kind:'cfg'},S.docs['cfg_'+S.shop]||{},{rPrint:pr}),true);
       if(pr&&!cfg().station)printReceipt(b);
       const ms='ปิดบิลแล้ว '+(method==='cash'&&r>tot()?'· ทอน ฿'+fm(r-tot()):'');if(S.view==='sell')nextOrder(ms);else{toast(ms);S.view='tables';render()}
@@ -1327,6 +1371,7 @@ const A={
   inc(x){const b=S.docs[S.bill],i=b.items[+x];if(i.status==='new')i.qty++;else b.items.push(Object.assign({},i,{k:uid(),qty:1,status:'new',sentAt:null,doneAt:null}));put(b)},
   async dec(x){const b=S.docs[S.bill],i=b.items[+x];if(i.status!=='new'&&!await ask('ลด "'+i.name+'" ที่ส่งครัวแล้ว 1 ที่?','ลดรายการ'))return;i.qty--;if(i.qty<=0)b.items.splice(+x,1);put(b)},
   note(x){noteModal(+x)},
+  ride(id){const b=S.docs[id||S.bill],o=ridO(b);if(o&&o.status==='done'){toast('ออเดอร์นี้ส่งเสร็จแล้ว');return}if(o&&!o.map&&id==null){pinAskModal(o.id);const a=document.querySelector('#modal .acts'),x=document.createElement('button');x.className='btn';x.textContent='แก้ข้อมูล / วางหมุด';x.onclick=()=>rideModal(b.id);a.prepend(x);return}rideModal(b&&b.id)},
   imn(k){S.im=S.im===k?null:k;render()},
   async idel(x){const b=S.docs[S.bill],i=b.items[+x];if(i.status!=='new'&&!await ask('ลบ "'+i.name+'" ×'+i.qty+' ที่ส่งครัวแล้ว?','ลบรายการ'))return;const n=b.items.indexOf(i);if(n<0)return;b.items.splice(n,1);put(b)},
   iqty(x){const b=S.docs[S.bill],i=b.items[+x];numModal('จำนวน · '+i.name,{u:'ชิ้น',v:i.qty,int:1,max:999,hint:i.status==='new'?'ใส่ 0 = ลบรายการ':'รายการนี้ส่งครัวแล้ว — ถ้าเพิ่ม ส่วนที่เพิ่มจะเป็นรายการใหม่ให้กดส่งครัว'},v=>{const n=b.items.indexOf(i);if(n<0)return;if(!v)b.items.splice(n,1);else if(i.status!=='new'&&v>i.qty)b.items.push(Object.assign({},i,{k:uid(),qty:v-i.qty,status:'new',sentAt:null,doneAt:null}));else i.qty=v;put(b)})},

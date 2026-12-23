@@ -76,7 +76,7 @@ function card(o){
   <div class="ad">${esc(o.addr)||'<i>ไม่ได้ใส่ที่อยู่ — ดูหมุดแผนที่</i>'}${o.note?`<br><b>ฝากบอก:</b> ${esc(o.note)}`:''}</div>
   <ul>${(o.lines||[]).map(l=>`<li>${l.q} × ${esc(l.name)}</li>`).join('')}</ul>
   ${o.paid?`<div class="money" style="color:var(--ok)">✅ ลูกค้าโอนแล้ว ฿${fm(due(o))} — ไม่ต้องเก็บเงิน</div>`:`<div class="money">เก็บเงิน ฿${fm(due(o))}</div>${o.slip?'<span class="tag" style="background:#eef4ff;color:#1f6feb">📎 ลูกค้าส่งสลิปแล้ว รอร้านตรวจ</span>':''}`}
-  ${dn?'':`<div class="row"><a class="b" href="tel:${esc(o.phone)}">📞 โทร ${esc(o.phone)}</a><a class="b" href="${esc(mapUrl(o))}" target="_blank" rel="noopener">🗺️ ${o.map?'เปิดหมุด':'ค้นแผนที่'}</a></div>
+  ${dn?'':`<div class="row">${o.phone?`<a class="b" href="tel:${esc(o.phone)}">📞 โทร ${esc(o.phone)}</a>`:'<span class="b" style="opacity:.6">ไม่มีเบอร์ — ถามร้าน</span>'}<a class="b" href="${esc(mapUrl(o))}" target="_blank" rel="noopener">🗺️ ${o.map?'เปิดหมุด':'ค้นแผนที่'}</a></div>
   ${D.pp&&!o.paid?`<div class="row"><button class="b" data-qr="${esc(o.id)}">📱 QR พร้อมเพย์ ฿${fm(due(o))} ให้ลูกค้าสแกน</button></div>`:''}
   <div class="row">${go?'':`<button class="b blue" data-go="${esc(o.id)}">รับของแล้ว ออกไปส่ง</button>`}<button class="b ok" data-dn="${esc(o.id)}">${o.pod?'ส่งถึงแล้ว':'📷 ส่งถึงแล้ว'}</button></div>`}</div>`;
 }
