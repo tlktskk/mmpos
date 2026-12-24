@@ -57,6 +57,7 @@ nav button{flex:0 0 auto;border:0;background:none;color:#b8bec7;padding:12px 14p
 nav button.on{color:#fff;border-bottom-color:var(--acc);font-weight:700}
 @keyframes obl{50%{filter:brightness(1.25)}}.oban{display:block;width:100%;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:18px;padding:12px 16px;cursor:pointer;animation:obl 1.2s infinite}
 .oo{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.oo.new{border:2px solid var(--acc)}.oo h3{margin:0;font-size:20px;display:flex;gap:8px;justify-content:space-between}.oo ul{margin:8px 0;padding-left:20px}.oo .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.wt{margin-top:8px;padding:8px 12px;border-radius:10px;background:#e8f0fe;color:#174ea6;font-size:18px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.wt b{font-size:24px;line-height:1.2}.wt small{margin-left:auto;font-size:15px;font-weight:700}.wt.nr{background:#fff3d6;color:#6b4500}.wt.ov{background:#b3261e;color:#fff}.tk .wt{margin:4px 14px 6px}body.kds .wt{font-size:21px}body.kds .wt b{font-size:32px}body.kds .wt small{font-size:19px}
 .cbox{margin-top:6px;font-size:14px;background:var(--busy);border-radius:8px;padding:6px 10px}
 .btn:disabled{opacity:.35;cursor:default}
 nav .badge{background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;font-size:13px;margin-left:4px}
@@ -574,6 +575,7 @@ function rideModal(id){let b=S.docs[id||S.bill];if(!b||!b.items.length)return;co
   <label for="rN">ชื่อลูกค้า</label><input id="rN" maxlength="60" value="${esc(v('name'))}" autocomplete="off">
   <label for="rA">ที่อยู่ / จุดสังเกต</label><textarea id="rA" rows="2" maxlength="300">${esc(v('addr'))}</textarea>
   <label for="rM">หมุดแผนที่ (วางลิงก์ Google Maps หรือพิกัด — ไม่มีให้เว้นว่าง)</label><input id="rM" value="${esc(v('map'))}" autocomplete="off" placeholder="https://maps.app.goo.gl/…"><small id="rMs"></small>
+  <label for="rH">ลูกค้าต้องการกี่โมง (ไม่ใส่ = เร็วที่สุด)</label><input id="rH" type="time" value="${esc(/^\d\d:\d\d$/.test(v('time'))?v('time'):'')}">
   <label for="rW">ฝากบอกไรเดอร์</label><input id="rW" maxlength="200" value="${esc(v('note'))}" autocomplete="off">
   <div class="acts">${o.id?'<button class="btn danger" id="rD">ยกเลิกส่งไรเดอร์</button>':''}<button class="btn" id="rC">ปิด</button><button class="btn pri" id="rS">${o.id?'บันทึก':pendN(b)?'ส่งไรเดอร์ + ส่งครัว':'ส่งไรเดอร์'}</button></div>`,m=>{
     const q=s=>m.querySelector(s),T=q('#rT'),N=q('#rN'),A_=q('#rA'),M=q('#rM'),ms=()=>{const x=mapFrom(M.value);q('#rMs').innerHTML=x?`<a href="${esc(x)}" target="_blank" rel="noopener" style="color:var(--ok)">✓ มีหมุด — แตะเพื่อเช็กในแผนที่</a>`:x===null?'<span style="color:var(--acc)">อ่านลิงก์นี้ไม่ได้ — ใช้ลิงก์จาก Google Maps หรือพิกัด เช่น 14.9727, 102.0993</span>':'<span class="muted">ไม่มีหมุดก็ส่งได้ — หน้าถัดไปมีลิงก์ขอหมุดจากลูกค้า</span>'};
@@ -581,22 +583,29 @@ function rideModal(id){let b=S.docs[id||S.bill];if(!b||!b.items.length)return;co
       h.innerHTML=`<button class="btn" type="button" style="width:100%;margin-top:8px;text-align:left;height:auto">👤 ลูกค้าเก่า: <b>${esc(r.name)}</b>${r.addr?' · '+esc(r.addr):''}${r.map?' · 📍มีหมุด':''}<br><small>แตะเพื่อใช้ข้อมูลเดิม</small></button>`;h.firstChild.onclick=()=>{N.value=r.name;A_.value=r.addr;if(r.map)M.value=r.map;h.innerHTML='';ms()}};
     T.oninput=old;M.oninput=ms;ms();old();q('#rC').onclick=close;
     if(q('#rD'))q('#rD').onclick=async()=>{close();if(!await ask('ยกเลิกส่งไรเดอร์? บิลยังอยู่ แต่ออเดอร์จะหายจากหน้าไรเดอร์','ยกเลิกส่ง'))return;const x=S.docs[o.id];Object.assign(x,{status:'rejected',why:'ร้านยกเลิกส่ง'});put(x,true);delete b.rid;delete b.cust;b.table='';put(b);toast('ยกเลิกส่งไรเดอร์แล้ว')};
-    q('#rS').onclick=()=>{b=S.docs[b.id]||b;const map=mapFrom(M.value),name=N.value.trim(),addr=A_.value.trim(),phone=T.value.trim(),note=q('#rW').value.trim();
+    q('#rS').onclick=()=>{b=S.docs[b.id]||b;const map=mapFrom(M.value),name=N.value.trim(),addr=A_.value.trim(),phone=T.value.trim(),note=q('#rW').value.trim(),time=q('#rH').value;
       if(map===null){toast('ลิงก์แผนที่ไม่ถูกต้อง');return}if(!name){toast('ใส่ชื่อลูกค้า');N.focus();return}if(!addr&&!map&&telD(phone).length<9){toast('ใส่เบอร์โทร ที่อยู่ หรือหมุด อย่างน้อย 1 อย่าง');return}
       const now=Date.now(),nw=!o.id,cur=nw?{id:'oo_'+[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join(''),kind:'oorder',shop:S.shop,type:'deliv',src:'pos',status:'accepted',bill:b.id,at:now,acAt:now,items:[],table:'',time:'',pax:0,map:''}:S.docs[o.id];
-      const chg=(cur.map||'')!==map&&!(cur.map!==(o.map||'')&&map===(o.map||''));Object.assign(cur,{name,addr,phone,note,lines:billLines(b),total:sub(b)});if(chg)Object.assign(cur,{map,pinAt:now,pinBy:'s'});
+      const chg=(cur.map||'')!==map&&!(cur.map!==(o.map||'')&&map===(o.map||''));Object.assign(cur,{name,addr,phone,note,time,lines:billLines(b),total:sub(b)});if(chg)Object.assign(cur,{map,pinAt:now,pinBy:'s'});
       if(b.items.length&&b.items.every(i=>i.status==='done'))cur.kst=cur.kst||'ready';
-      close();put(cur,true);b.rid=cur.id;b.table='ส่ง · '+name;b.cust={type:'deliv',name,phone,addr,map:cur.map,note};if(nw&&pendN(b))sendKitchen(b,true);else put(b);render();
+      close();put(cur,true);b.rid=cur.id;b.table='ส่ง · '+name;b.cust={type:'deliv',name,phone,addr,map:cur.map,note,time};if(nw&&pendN(b))sendKitchen(b,true);else put(b);render();
       if(!cur.map)pinAskModal(cur.id,nw);else toast(nw?'ส่งไปที่ไรเดอร์แล้ว 🛵':'บันทึกแล้ว')}})}
 function pinTxt(id){return 'รบกวนกดลิงก์นี้ตอนอยู่ที่จุดรับอาหาร แล้วกด "ส่งตำแหน่ง" 1 ครั้ง ไรเดอร์จะไปถูกบ้านครับ\n'+PIN_URL(id)}
 function pinAskModal(id,nw){modal(`<h2>${nw?'ส่งไปที่ไรเดอร์แล้ว 🛵':'ขอหมุดจากลูกค้า'}</h2><div id="pinW"><b>ยังไม่มีหมุด</b> — ส่งลิงก์นี้ให้ลูกค้าทางเพจ / LINE / SMS ลูกค้ากดครั้งเดียว หมุดจะเข้าหน้าไรเดอร์เอง</div>
   <textarea readonly rows="4" id="pinT" style="margin-top:10px">${esc(pinTxt(id))}</textarea><div class="acts"><button class="btn" id="pnX">ปิด</button><button class="btn pri" id="pnC">คัดลอกข้อความ</button></div>`,m=>{
     m.querySelector('#pnX').onclick=close;m.querySelector('#pnC').onclick=()=>{const t=m.querySelector('#pinT');navigator.clipboard.writeText(t.value).then(()=>toast('คัดลอกแล้ว — วางในแชทลูกค้าได้เลย'),()=>{t.focus();t.select();toast('กดค้างที่ข้อความแล้วเลือกคัดลอก')})}})}
 function custSlip(b,k){const c=b.cust;if(!c)return '';const L=[];
-  if(c.name||c.phone)L.push(esc([c.name,c.phone].filter(Boolean).join(' · ')));if(c.time)L.push((c.type==='dine'?'มาถึง: ':'มารับ: ')+esc(c.time)+(c.pax?' · '+c.pax+' คน':''));
+  if(c.name||c.phone)L.push(esc([c.name,c.phone].filter(Boolean).join(' · ')));if(c.time)L.push((WL[c.type]||'มารับ')+': '+esc(c.time)+(c.pax?' · '+c.pax+' คน':''));
   if(c.addr&&!k)L.push('ส่ง: '+esc(c.addr));if(c.map&&!k)L.push('มีหมุดแผนที่ในระบบ');if(c.note)L.push('หมายเหตุ: '+esc(c.note));
   return L.length?`<div class="hr"></div>${L.map(x=>`<div${k?' class="k"':''}>${x}</div>`).join('')}`:''}
-function custBox(b){const ro=ridO(b),c=ro?Object.assign({},b.cust,{map:ro.map}):b.cust;if(!c)return '';return `<div class="cbox">${esc([c.name,c.phone].filter(Boolean).join(' · '))}${c.phone?` <a href="tel:${esc(c.phone)}">โทร</a>`:''}${c.time?`<br>${c.type==='dine'?'มาถึง':'มารับ'}: ${esc(c.time)}${c.pax?' · '+c.pax+' คน':''}`:''}${c.addr?`<br>ส่ง: ${esc(c.addr)}`:''}${c.map?` <a href="${esc(c.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}${c.note?`<br>หมายเหตุ: ${esc(c.note)}`:''}</div>`}
+function custBox(b){const ro=ridO(b),c=ro?Object.assign({},b.cust,{map:ro.map}):b.cust;if(!c)return '';return `<div class="cbox">${esc([c.name,c.phone].filter(Boolean).join(' · '))}${c.phone?` <a href="tel:${esc(c.phone)}">โทร</a>`:''}${c.time?`<br>${WL[c.type]||'มารับ'}: ${esc(c.time)}${c.pax?' · '+c.pax+' คน':''}`:''}${c.addr?`<br>ส่ง: ${esc(c.addr)}`:''}${c.map?` <a href="${esc(c.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}${c.note?`<br>หมายเหตุ: ${esc(c.note)}`:''}</div>`}
+/* ---------- 🕒 เวลาที่ลูกค้าต้องการ ---------- */
+const WL={pick:'มารับ',deliv:'ให้ส่งถึง',dine:'มาถึงร้าน'};
+function wantAt(tm,at){const x=/^(\d{1,2})[:.](\d{2})/.exec(String(tm||'').trim());if(!x||+x[1]>23||+x[2]>59)return 0;const d=new Date(+at||Date.now());d.setHours(+x[1],+x[2],0,0);if(+d<(+at||0)-3600000)d.setDate(d.getDate()+1);return +d}
+function wantTag(ty,tm,at,live){if(!WL[ty])return '';if(!tm)return ty==='dine'||!live?'':'<div class="wt">⚡ เร็วที่สุด</div>';
+  const w=wantAt(tm,at),n=Math.round((w-Date.now())/60000),h=m=>m<60?m+' นาที':Math.floor(m/60)+' ชม.'+(m%60?' '+m%60+' นาที':'');
+  return `<div class="wt ${w&&live?(n<0?'ov':n<=20?'nr':''):''}">🕒 ${WL[ty]} <b>${esc(tm)}${w?' น.':''}</b>${w&&live?`<small>${n<0?'เลยเวลา '+h(-n):n===0?'ถึงเวลาแล้ว':'อีก '+h(n)}</small>`:''}</div>`}
+const dueT=o=>wantAt(o.time,o.at)||o.at;
 function ooOpts(m,sel){const o=[],at={};(sel||[]).forEach(([g,i])=>{const G=(m.groups||[])[g],O=G&&G.opts&&G.opts[i];if(!O)return;const key=g+'.'+i;if(at[key]!=null){if(G.multi)o[at[key]].k=Math.min(20,o[at[key]].k+1);return}at[key]=o.length;o.push({n:O.n,p:+O.p||0,s:O.s||'',q:+O.q||0,multi:!!G.multi,k:1})});return o}
 function ooLines(o){if(o.src==='pos')return (o.lines||[]).map(l=>({q:l.q,name:l.name,price:l.price}));return o.items.map(it=>{const m=S.docs[it.m];if(!m||m._del)return {miss:true,q:it.q,name:'(เมนูถูกลบ)',price:0,n:it.n};const op=ooOpts(m,it.o);
   return {q:it.q,n:it.n,price:optPrice(m,op),name:optName(m,op)}})}
@@ -605,7 +614,7 @@ function ooAlert(){const n=ooNew().length;if(lastO>=0&&n>lastO){ooBeep();toast('
 const OTYPE={table:'สั่งที่โต๊ะ',pick:'มารับเอง',deliv:'ให้ไปส่ง',dine:'จองทานที่ร้าน'};
 function vOnline(){
   const c=cfg(),day=Date.now()-86400000,all=list('oorder'),nw=all.filter(o=>o.status==='new').sort((a,b)=>a.at-b.at);
-  const act=all.filter(o=>['accepted','ready','delivering'].includes(o.status)||slipPend(o)).sort((a,b)=>a.at-b.at);
+  const act=all.filter(o=>['accepted','ready','delivering'].includes(o.status)||slipPend(o)).sort((a,b)=>dueT(a)-dueT(b));
   const old=all.filter(o=>['done','rejected'].includes(o.status)&&!slipPend(o)&&o.at>day).sort((a,b)=>b.at-a.at).slice(0,20);
   const card=o=>ooCard(o);
   return vOnline2(c,nw,act,old,card)}
@@ -638,8 +647,8 @@ let slSeen=null;let pnSeen=null;function pinAlert(){if(KDS())return;const L=list
   if(pnSeen&&L.some(k=>!pnSeen.has(k))){beep();toast('📍 ลูกค้าส่งหมุดมาแล้ว');setTimeout(()=>sayTH('ลูกค้าส่งหมุดแล้ว'),1400);const pb=document.querySelector('#pinW');if(pb){pb.innerHTML='<b style="color:var(--ok)">📍 ลูกค้าส่งหมุดมาแล้ว ✓ ไรเดอร์เห็นแล้ว</b>'}}pnSeen=new Set(L)}
 function slipAlert(){if(KDS())return;const L=list('oorder').filter(slipPend).map(o=>o.id+':'+o.slipAt);
   if(slSeen&&L.some(k=>!slSeen.has(k))){beep();setTimeout(()=>sayTH('ลูกค้าส่งสลิปโอนเงิน'),1400)}slSeen=new Set(L)}
-function ooCard(o,kd){{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);return `<div class="oo ${o.status==='new'?'new':''}"><h3><span>${o.type==='table'?'โต๊ะ '+esc(o.table):esc(OTYPE[o.type])+' · '+esc(o.name)+(o.src==='pos'?' <span class="st sent">โทร/เพจ</span>':'')}</span><small class="muted" style="font-size:14px">#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)} · ${mins(o.at)}</small></h3>
-  ${o.type!=='table'?`<div class="cbox">${esc(o.phone)} <a href="tel:${esc(o.phone)}">โทร</a>${kd?'':` · <a href="#" data-act="cust" data-v="${o.id}">👤 ลูกค้า</a><br>${custTag(o.phone,o.id)}`}${o.time?`<br>${o.type==='dine'?'<b>มาถึง: '+esc(o.time)+'</b>'+(o.pax?' · '+o.pax+' คน':''):'มารับ: '+esc(o.time)}`:''}${o.addr?`<br>ส่ง: ${esc(o.addr)}`:''}${o.map?` <a href="${esc(o.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}</div>`:''}
+function ooCard(o,kd){{const L=ooLines(o),tot=L.reduce((a,l)=>a+l.price*l.q,0);return `<div class="oo ${o.status==='new'?'new':''}"><h3><span>${o.type==='table'?'โต๊ะ '+esc(o.table):esc(OTYPE[o.type])+' · '+esc(o.name)+(o.src==='pos'?' <span class="st sent">โทร/เพจ</span>':'')}</span><small class="muted" style="font-size:14px">#${esc(o.id.slice(-4).toUpperCase())} · ${hm(o.at)} · ${mins(o.at)}</small></h3>${wantTag(o.type,o.time,o.at,['new','accepted','ready','delivering'].includes(o.status)&&!o.rdone)}
+  ${o.type!=='table'?`<div class="cbox">${esc(o.phone)} <a href="tel:${esc(o.phone)}">โทร</a>${kd?'':` · <a href="#" data-act="cust" data-v="${o.id}">👤 ลูกค้า</a><br>${custTag(o.phone,o.id)}`}${o.type==='dine'&&o.pax?`<br><b>${o.pax} คน</b>`:''}${o.addr?`<br>ส่ง: ${esc(o.addr)}`:''}${o.map?` <a href="${esc(o.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}</div>`:''}
   <ul>${L.map(l=>`<li${l.miss?' style="color:var(--acc)"':''}><b>${l.q} ×</b> ${esc(l.name)}${l.n?` <i class="muted">(${esc(l.n)})</i>`:''}</li>`).join('')}</ul>
   ${o.note?`<div><b>ฝากบอก:</b> ${esc(o.note)}</div>`:''}${o.type==='deliv'&&(o.rout||o.rdone)?`<div style="color:var(--ok);font-weight:700">🛵 ${o.rdone?'ไรเดอร์ส่งแล้ว '+hm(o.rdone)+' · '+rpTx(o)+(o.billNo?' · ปิดบิล '+o.billNo:''):'ไรเดอร์ออกไปส่งแล้ว '+hm(o.rout)}</div>`:''}${o.pod?`<div><a href="#" data-act="podv" data-v="${esc(o.pod)}">📷 ดูรูปปิดงานไรเดอร์${o.podAt?' · '+hm(o.podAt):''}</a></div>`:''}<div><b>รวม ฿${fm(tot)}</b> ${o.why?`<span style="color:var(--acc)">· ${esc(o.why)}</span>`:''}</div>
   ${slipBlock(o)}${kd?'':chatBlock(o)}
@@ -1029,7 +1038,7 @@ function applyStock(b,sign){
 function vKitchen(){
   const day=Date.now()-86400000,kd=KDS();
   const bs=list('bill').filter(b=>b.status!=='void'&&(b.status==='open'||b.paidAt>day)&&b.items.some(i=>i.status==='sent'))
-    .map(b=>({b,t:Math.min(...b.items.filter(i=>i.status==='sent').map(i=>i.sentAt||b.openedAt))})).sort((a,c)=>a.t-c.t);
+    .map(b=>({b,t:Math.min(...b.items.filter(i=>i.status==='sent').map(i=>i.sentAt||b.openedAt))})).map(x=>{x.w=x.b.cust?wantAt(x.b.cust.time,x.b.openedAt):0;x.k=x.w?Math.max(x.t,x.w-1500000):x.t;return x}).sort((a,c)=>a.k-c.k);
   const sum={};bs.forEach(({b})=>b.items.forEach(i=>{if(i.status==='sent')sum[i.name]=(sum[i.name]||0)+i.qty}));
   const so=list('menu').filter(isSO),si=list('stock').filter(s=>soS(s.id));
   const oo=list('oorder').filter(o=>o.status==='new'||(o.status==='accepted'&&o.type==='dine'&&o.bill&&S.docs[o.bill]&&S.docs[o.bill].status==='open'&&S.docs[o.bill].items.some(i=>i.status==='new'))).sort((a,b)=>a.at-b.at);
@@ -1038,8 +1047,8 @@ function vKitchen(){
   ${Object.keys(sum).length>1?`<div class="ksum"><span class="muted" style="border:0;background:none;padding-left:0">รวมที่ต้องทำ:</span>${Object.entries(sum).sort((a,c)=>c[1]-a[1]).map(([n,q])=>`<span><b>${q}×</b> ${esc(n)}</span>`).join('')}</div>`:''}
   ${oo.length?`<h2 style="margin:16px 0 0">🔔 ออเดอร์ออนไลน์ รอรับ (${oo.length})</h2><div class="kgrid" style="margin-top:8px">${oo.map(o=>ooCard(o,1)).join('')}</div><h2 style="margin:20px 0 0">ต้องทำ</h2>`:''}
   ${so.length||si.length?`<p style="color:var(--acc);margin:10px 0 0">หมดวันนี้: ${[...si.map(s=>'🥩 '+esc(s.name)),...so.filter(soM).map(m=>esc(m.name))].join(', ')}</p>`:''}
-  ${bs.length?`<div class="kgrid">${bs.map(({b,t})=>{const sent=b.items.filter(i=>i.status==='sent'),cooking=sent.every(i=>i.cookAt),nst=sent.filter(i=>!i.cookAt).length,ty=b.cust&&b.cust.type;
-  return `<div class="tk ${cooking?'cook':''} ${Date.now()-t>900000?'late':''}"><h3><span>${esc(tLabel(b.table))}</span><small class="muted" style="font-size:15px">${mins(t)}</small></h3>${cooking?'<span class="tg">🍳 กำลังทำ</span>':''}${b.cust&&(b.cust.time||b.cust.note)?`<div style="padding:0 14px;color:var(--acc);font-weight:500">${esc([b.cust.time&&(b.cust.type==='dine'?'มาถึง '+b.cust.time+(b.cust.pax?' · '+b.cust.pax+' คน':''):'รับ '+b.cust.time),b.cust.note].filter(Boolean).join(' · '))}</div>`:''}<ul>
+  ${bs.length?`<div class="kgrid">${bs.map(({b,t,w})=>{const sent=b.items.filter(i=>i.status==='sent'),cooking=sent.every(i=>i.cookAt),nst=sent.filter(i=>!i.cookAt).length,ty=b.cust&&b.cust.type;
+  return `<div class="tk ${cooking?'cook':''} ${(w?Date.now()>w:Date.now()-t>900000)?'late':''}"><h3><span>${esc(tLabel(b.table))}</span><small class="muted" style="font-size:15px">${mins(t)}</small></h3>${cooking?'<span class="tg">🍳 กำลังทำ</span>':''}${b.cust&&b.cust.time?wantTag(b.cust.type,b.cust.time,b.openedAt,true):''}${b.cust&&(b.cust.pax||b.cust.note)?`<div style="padding:0 14px;color:var(--acc);font-weight:500">${esc([b.cust.pax&&b.cust.pax+' คน',b.cust.note].filter(Boolean).join(' · '))}</div>`:''}<ul>
   ${b.items.map((i,x)=>i.status==='sent'||(i.status==='done'&&i.kitchen&&i.doneAt>Date.now()-120000)?`<li class="${i.status==='done'?'dn':''}" data-act="kdone" data-v="${b.id}|${x}"><b>${i.qty}</b><div>${esc(i.name)}${i.note?`<small>${esc(i.note)}</small>`:''}</div></li>`:'').join('')}</ul>
   <div class="kb ${kd?'one':''}">${kd?'':`<button class="btn" data-act="kprintb" data-v="${b.id}">พิมพ์</button>`}${cooking?`<button class="btn ok" data-act="kready" data-v="${b.id}">✅ ${rl(ty)}</button>`:`<button class="btn pri" data-act="kstart" data-v="${b.id}">🍳 เริ่มทำ${nst<sent.length?' (เพิ่ม '+nst+')':''}</button>`}</div></div>`}).join('')}</div>`:'<div class="empty"><h2>ไม่มีออเดอร์ค้าง</h2>รายการที่กด "ส่งครัว" และออเดอร์ออนไลน์ที่กดรับแล้ว จะขึ้นที่นี่ทันที</div>'}</section>`;
 }
