@@ -1186,15 +1186,19 @@ function soModal(){let tab='m';
   modal(body(),mount)}
 
 /* ---------- เมนู ---------- */
+/* ค้นหาในแท็บเมนู: ไม่สนวรรณยุกต์ ค้นทุกหมวด */
+function menuHit(q){let k=cxK(q);CX_AL.forEach(([a,b])=>{if(!k.includes(cxK(b)))k=k.replace(cxK(a),cxK(b))});return m=>cxK(m.name).includes(k)||cxK(m.cat||'อื่นๆ').includes(k)}
+function menuFind(v){S.mq=v;const d=document.createElement('div');d.innerHTML=vMenu();['#mrows','#mcats','#mcnt'].forEach(x=>{$(x).innerHTML=d.querySelector(x).innerHTML});$('#mqX').hidden=!v}
 function vMenu(){
-  const all=list('menu'),cats=[...new Set(all.map(m=>m.cat||'อื่นๆ'))].sort((a,b)=>a.localeCompare(b,'th'));if(S.mcat&&!cats.includes(S.mcat))S.mcat='';
-  const ms=all.filter(m=>!S.mcat||(m.cat||'อื่นๆ')===S.mcat).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'','th')||a.name.localeCompare(b.name,'th'));
+  const mq=(S.mq||'').trim(),hit=mq&&menuHit(mq),all=list('menu'),cats=[...new Set(all.map(m=>m.cat||'อื่นๆ'))].sort((a,b)=>a.localeCompare(b,'th'));if(S.mcat&&!cats.includes(S.mcat))S.mcat='';
+  const ms=all.filter(m=>hit?hit(m):!S.mcat||(m.cat||'อื่นๆ')===S.mcat).sort((a,b)=>(a.cat||'').localeCompare(b.cat||'','th')||a.name.localeCompare(b.name,'th'));
   const cost=m=>(m.recipe||[]).reduce((a,r)=>{const s=S.docs[r.s];return a+(s&&!s._del?(s.cost||0)*r.q:0)},0);
-  return `<section class="band"><div class="row"><h1>เมนู</h1><span class="muted">${ms.length} รายการ</span><span class="sp"></span>${list('menu').some(m=>m.sample)?'<button class="btn danger" data-act="clearsample">ลบเมนูตัวอย่าง</button>':''}<button class="btn" data-act="tpls">ชุดตัวเลือก (${tpls().length})</button><button class="btn pri" data-act="menuedit" data-v="">+ เพิ่มเมนู</button></div>
-  <div class="cats" style="margin-top:12px;flex-wrap:wrap"><button data-act="mcat" data-v="" class="${S.mcat?'':'on'}">ทั้งหมด (${all.length})</button>${cats.map(c=>`<button data-act="mcat" data-v="${esc(c)}" class="${S.mcat===c?'on':''}">${esc(c)} (${all.filter(m=>(m.cat||'อื่นๆ')===c).length})</button>`).join('')}</div>
-  <div class="card" style="margin-top:12px;padding:6px 12px"><table class="stack"><thead><tr><th>เมนู</th><th>หมวด</th><th class="num">ราคา</th><th class="num">ต้นทุนวัตถุดิบ</th><th>ส่งครัว</th><th>แนะนำ</th><th></th></tr></thead><tbody>
+  return `<section class="band"><div class="row"><h1>เมนู</h1><span class="muted" id="mcnt">${ms.length} รายการ</span><span class="sp"></span>${list('menu').some(m=>m.sample)?'<button class="btn danger" data-act="clearsample">ลบเมนูตัวอย่าง</button>':''}<button class="btn" data-act="tpls">ชุดตัวเลือก (${tpls().length})</button><button class="btn pri" data-act="menuedit" data-v="">+ เพิ่มเมนู</button></div>
+  <div style="position:relative;margin-top:12px"><input id="mqs" placeholder="🔍 ค้นหาเมนู" value="${esc(S.mq||'')}" autocomplete="off" aria-label="ค้นหาเมนู" style="width:100%;padding-right:52px"><button class="btn sm" id="mqX" data-act="mqx" aria-label="ล้างคำค้นหา" style="position:absolute;right:6px;top:50%;transform:translateY(-50%)" ${S.mq?'':'hidden'}>✕</button></div>
+  <div class="cats" id="mcats" style="margin-top:12px;flex-wrap:wrap"><button data-act="mcat" data-v="" class="${S.mcat&&!hit?'':'on'}">ทั้งหมด (${all.length})</button>${cats.map(c=>`<button data-act="mcat" data-v="${esc(c)}" class="${S.mcat===c&&!hit?'on':''}">${esc(c)} (${all.filter(m=>(m.cat||'อื่นๆ')===c).length})</button>`).join('')}</div>
+  <div class="card" id="mrows" style="margin-top:12px;padding:6px 12px"><table class="stack"><thead><tr><th>เมนู</th><th>หมวด</th><th class="num">ราคา</th><th class="num">ต้นทุนวัตถุดิบ</th><th>ส่งครัว</th><th>แนะนำ</th><th></th></tr></thead><tbody>
   ${ms.map(m=>{const c=cost(m);return `<tr style="${m.active===false?'opacity:.5':''}"><td>${m.img?`<img src="${esc(m.img)}" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:8px">`:''}<b>${esc(m.name)}</b>${m.active===false?' <small class="muted">(ปิดขาย)</small>':''}${(m.groups||[]).map(g=>`<div class="muted" style="font-size:13px">${g.tpl?'🔗 ':''}${esc(g.name)}: ${g.opts.map(o=>esc(o.n)+(o.p?' +'+fm(o.p):'')).join(', ')}</div>`).join('')}</td><td>${esc(m.cat||'อื่นๆ')}</td><td class="num">฿${fm(m.price)}</td><td class="num">${c?'฿'+fm(Math.round(c*100)/100)+' <small class="muted">('+Math.round(c/m.price*100)+'%)</small>':'—'}</td><td>${m.kitchen!==false?'ใช่':'ไม่'}</td><td><button class="btn sm" data-act="mrec" data-v="${m.id}" aria-label="${m.rec?'เอาออกจากเมนูแนะนำ':'ตั้งเป็นเมนูแนะนำ'}" title="เมนูแนะนำ" style="font-size:18px;${m.rec?'border-color:#f5a524;background:#fff6e0':''}">${m.rec?'⭐':'☆'}</button></td><td><button class="btn sm" data-act="menuedit" data-v="${m.id}">แก้ไข</button></td></tr>`}).join('')}
-  </tbody></table>${ms.length?'':'<div class="empty">ยังไม่มีเมนู</div>'}</div></section>`;
+  </tbody></table>${ms.length?'':`<div class="empty">${hit?'ไม่พบเมนู “'+esc(mq)+'”':'ยังไม่มีเมนู'}</div>`}</div></section>`;
 }
 /* ---------- ชุดตัวเลือก (ใช้ซ้ำหลายเมนู แก้ที่เดียวอัปเดตทุกเมนู) ---------- */
 const tpls=()=>list('otpl').sort((a,b)=>a.name.localeCompare(b.name,'th'));
@@ -1564,7 +1568,8 @@ const A={
   takeaway(){const n=openBills().filter(b=>/^กลับบ้าน/.test(b.table)).length+1;newBill('กลับบ้าน '+n)},
   back(){leaveBill();S.view='tables';render()},
   cat(v){S.cat=v;render()},
-  mcat(v){S.mcat=v;render()},
+  mcat(v){S.mcat=v;S.mq='';render()},
+  mqx(){menuFind('');$('#mqs').value='';$('#mqs').focus()},
   add(v){const m=S.docs[v];if(isSO(m)){toast('เมนูนี้หมดวันนี้ (เปิดได้ที่ จอครัว → เมนูหมด)');return}if(m&&(m.groups||[]).some(g=>g.opts&&g.opts.length))optModal(m);else addItem(m)},
   inc(x){const b=S.docs[S.bill],i=b.items[+x];if(i.status==='new')i.qty++;else b.items.push(Object.assign({},i,{k:uid(),qty:1,status:'new',sentAt:null,doneAt:null}));put(b)},
   async dec(x){const b=S.docs[S.bill],i=b.items[+x];if(i.status!=='new'&&!await ask('ลด "'+i.name+'" ที่ส่งครัวแล้ว 1 ที่?','ลดรายการ'))return;i.qty--;if(i.qty<=0)b.items.splice(+x,1);put(b)},
@@ -1686,7 +1691,7 @@ const A={
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const f=A[el.dataset.act];if(f)f(el.dataset.v,el)});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lP')A.login()});
 document.addEventListener('keydown',e=>{if(e.key!=='F12'||KDS()||!['sell','bill'].includes(S.view))return;e.preventDefault();const b=S.docs[S.bill];if($('#modal').hidden&&!e.repeat&&b&&b.items.length)A.pay()});
-document.addEventListener('input',e=>{if(e.target.id==='msearch'){S.q=e.target.value;$('#mgrid').innerHTML=menuGrid()}});
+document.addEventListener('input',e=>{if(e.target.id==='msearch'){S.q=e.target.value;$('#mgrid').innerHTML=menuGrid()}if(e.target.id==='mqs')menuFind(e.target.value)});
 function loadImg(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=src})}
 /* โลโก้: ย่อรูปดิบ → หากรอบอัตโนมัติ → ให้เจ้าของลาก/ปรับกรอบเองได้ → ตัดตามกรอบ */
 async function logoRaw(src){const im=await loadImg(src),k=Math.min(1,800/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k)),cv=document.createElement('canvas');cv.width=w;cv.height=h;
