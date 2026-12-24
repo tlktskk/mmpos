@@ -481,7 +481,7 @@ function checkHTML(b,pic){
   const c=cfg(),s=netB(b),bd=billDisc(b),img=(c.mqr||c.promptpay)?qrData(ppPayload(c.mqr||c.promptpay,s)):null;
   return slipHead(c)+`<div class="c">ใบแจ้งค่าอาหาร</div><div class="l"><span>${pic&&!b.table?'':esc(tLabel(b.table))}${paxTxt(b)}</span><span>${dt(Date.now())}</span></div>${custSlip(b)}<div class="hr"></div>${slipItems(b)}<div class="hr"></div>${bd?`<div class="l"><span>รวม</span><span>${fm(sub(b))}</span></div><div class="l"><span>ส่วนลด${b.dt==='p'?' '+fm(b.dv)+'%':''}</span><span>-${fm(bd)}</span></div>`:''}<div class="l big"><span>ยอดรวม</span><span>${fm(s)}</span></div>${img?`<img class="qr" src="${img}" alt=""><div class="c">สแกนจ่ายพร้อมเพย์</div>`:''}`;
 }
-function printKitchen(b,items){printHTML(`<div class="c big">ครัว · ${esc(tLabel(b.table))}${paxTxt(b)}</div><div class="c">${dt(Date.now())}</div>${custSlip(b,1)}<div class="hr"></div>${items.map(i=>`<div class="k"><b>${i.qty} ×</b> ${esc(i.name)}${i.note?`<div>  → ${esc(i.note)}</div>`:''}</div>`).join('')}<div class="hr"></div>`)}
+function printKitchen(b,items){printHTML(`<div class="c big">ครัว · ${esc(kLabel(b.table))}${paxTxt(b)}</div><div class="c">${dt(Date.now())}</div>${custSlip(b,1)}<div class="hr"></div>${items.map(i=>`<div class="k"><b>${i.qty} ×</b> ${esc(i.name)}${i.note?`<div>  → ${esc(i.note)}</div>`:''}</div>`).join('')}<div class="hr"></div>`)}
 
 /* ---------- ส่วนหัว ---------- */
 const KDS=()=>{try{return localStorage.rpos_kds==='1'}catch(e){return false}};
@@ -551,6 +551,7 @@ function paxModal(){const b=S.docs[S.bill];if(!b)return;const n=+b.pax||0;
     const px=m.querySelector('#pX');if(px)px.onclick=()=>set(0)});
 }
 const tLabel=t=>!t?'ยังไม่เลือกโต๊ะ':/^(กลับบ้าน|รับเอง ·|ส่ง ·|จอง ·)/.test(t)?t:'โต๊ะ '+t;
+const kLabel=t=>tLabel(t).replace(/^ส่ง · /,'');
 const ooNew=()=>list('oorder').filter(o=>o.status==='new');
 const ORDER_URL=()=>'https://mummao.pages.dev/'+(SH?'?s='+SH:'');
 /* ---------- 🛵 ส่งไรเดอร์: ออเดอร์จากโทรศัพท์/เพจ ที่ร้านคีย์เอง → ออเดอร์ส่ง (src:'pos') ผูกกับบิล ---------- */
@@ -595,16 +596,16 @@ function pinAskModal(id,nw){modal(`<h2>${nw?'ส่งไปที่ไรเ�
   <textarea readonly rows="4" id="pinT" style="margin-top:10px">${esc(pinTxt(id))}</textarea><div class="acts"><button class="btn" id="pnX">ปิด</button><button class="btn pri" id="pnC">คัดลอกข้อความ</button></div>`,m=>{
     m.querySelector('#pnX').onclick=close;m.querySelector('#pnC').onclick=()=>{const t=m.querySelector('#pinT');navigator.clipboard.writeText(t.value).then(()=>toast('คัดลอกแล้ว — วางในแชทลูกค้าได้เลย'),()=>{t.focus();t.select();toast('กดค้างที่ข้อความแล้วเลือกคัดลอก')})}})}
 function custSlip(b,k){const c=b.cust;if(!c)return '';const L=[];
-  if(c.name||c.phone)L.push(esc([c.name,c.phone].filter(Boolean).join(' · ')));if(c.time)L.push((WL[c.type]||'มารับ')+': '+esc(c.time)+(c.pax?' · '+c.pax+' คน':''));
+  if(c.name||c.phone)L.push(esc([c.name,c.phone].filter(Boolean).join(' · ')));if(c.time)L.push((k&&c.type==='deliv'?'ต้องการ':WL[c.type]||'มารับ')+': '+esc(c.time)+(c.pax?' · '+c.pax+' คน':''));
   if(c.addr&&!k)L.push('ส่ง: '+esc(c.addr));if(c.map&&!k)L.push('มีหมุดแผนที่ในระบบ');if(c.note)L.push('หมายเหตุ: '+esc(c.note));
   return L.length?`<div class="hr"></div>${L.map(x=>`<div${k?' class="k"':''}>${x}</div>`).join('')}`:''}
 function custBox(b){const ro=ridO(b),c=ro?Object.assign({},b.cust,{map:ro.map}):b.cust;if(!c)return '';return `<div class="cbox">${esc([c.name,c.phone].filter(Boolean).join(' · '))}${c.phone?` <a href="tel:${esc(c.phone)}">โทร</a>`:''}${c.time?`<br>${WL[c.type]||'มารับ'}: ${esc(c.time)}${c.pax?' · '+c.pax+' คน':''}`:''}${c.addr?`<br>ส่ง: ${esc(c.addr)}`:''}${c.map?` <a href="${esc(c.map)}" target="_blank" rel="noopener">เปิดแผนที่</a>`:''}${c.note?`<br>หมายเหตุ: ${esc(c.note)}`:''}</div>`}
 /* ---------- 🕒 เวลาที่ลูกค้าต้องการ ---------- */
 const WL={pick:'มารับ',deliv:'ให้ส่งถึง',dine:'มาถึงร้าน'};
 function wantAt(tm,at){const x=/^(\d{1,2})[:.](\d{2})/.exec(String(tm||'').trim());if(!x||+x[1]>23||+x[2]>59)return 0;const d=new Date(+at||Date.now());d.setHours(+x[1],+x[2],0,0);if(+d<(+at||0)-3600000)d.setDate(d.getDate()+1);return +d}
-function wantTag(ty,tm,at,live){if(!WL[ty])return '';if(!tm)return ty==='dine'||!live?'':'<div class="wt">⚡ เร็วที่สุด</div>';
+function wantTag(ty,tm,at,live,kt){if(!WL[ty])return '';if(!tm)return ty==='dine'||!live?'':'<div class="wt">⚡ เร็วที่สุด</div>';
   const w=wantAt(tm,at),n=Math.round((w-Date.now())/60000),h=m=>m<60?m+' นาที':Math.floor(m/60)+' ชม.'+(m%60?' '+m%60+' นาที':'');
-  return `<div class="wt ${w&&live?(n<0?'ov':n<=20?'nr':''):''}">🕒 ${WL[ty]} <b>${esc(tm)}${w?' น.':''}</b>${w&&live?`<small>${n<0?'เลยเวลา '+h(-n):n===0?'ถึงเวลาแล้ว':'อีก '+h(n)}</small>`:''}</div>`}
+  return `<div class="wt ${w&&live?(n<0?'ov':n<=20?'nr':''):''}">🕒 ${kt&&ty==='deliv'?'ต้องการ':WL[ty]} <b>${esc(tm)}${w?' น.':''}</b>${w&&live?`<small>${n<0?'เลยเวลา '+h(-n):n===0?'ถึงเวลาแล้ว':'อีก '+h(n)}</small>`:''}</div>`}
 const dueT=o=>wantAt(o.time,o.at)||o.at;
 function ooOpts(m,sel){const o=[],at={};(sel||[]).forEach(([g,i])=>{const G=(m.groups||[])[g],O=G&&G.opts&&G.opts[i];if(!O)return;const key=g+'.'+i;if(at[key]!=null){if(G.multi)o[at[key]].k=Math.min(20,o[at[key]].k+1);return}at[key]=o.length;o.push({n:O.n,p:+O.p||0,s:O.s||'',q:+O.q||0,multi:!!G.multi,k:1})});return o}
 function ooLines(o){if(o.src==='pos')return (o.lines||[]).map(l=>({q:l.q,name:l.name,price:l.price}));return o.items.map(it=>{const m=S.docs[it.m];if(!m||m._del)return {miss:true,q:it.q,name:'(เมนูถูกลบ)',price:0,n:it.n};const op=ooOpts(m,it.o);
@@ -1042,13 +1043,13 @@ function vKitchen(){
   const sum={};bs.forEach(({b})=>b.items.forEach(i=>{if(i.status==='sent')sum[i.name]=(sum[i.name]||0)+i.qty}));
   const so=list('menu').filter(isSO),si=list('stock').filter(s=>soS(s.id));
   const oo=list('oorder').filter(o=>o.status==='new'||(o.status==='accepted'&&o.type==='dine'&&o.bill&&S.docs[o.bill]&&S.docs[o.bill].status==='open'&&S.docs[o.bill].items.some(i=>i.status==='new'))).sort((a,b)=>a.at-b.at);
-  const rl=t=>({deliv:'พร้อมส่ง',pick:'พร้อมให้ลูกค้ารับ'}[t]||'พร้อมเสิร์ฟ');
+  const rl=t=>({deliv:'ทำเสร็จแล้ว',pick:'พร้อมให้ลูกค้ารับ'}[t]||'พร้อมเสิร์ฟ');
   return `<section class="band"><div class="row"><h1>จอครัว</h1><span class="muted">${kCount()} รายการรอทำ · กด "เริ่มทำ" แล้ว "พร้อม…" เมื่อเสร็จ (แตะรายการ = เสร็จทีละอย่าง)</span><span class="sp"></span>${kd?'':'<button class="btn" data-act="kso">🚫 เมนูหมด</button><button class="btn" data-act="beeptest">ทดสอบเสียงเตือน</button>'}</div>
   ${Object.keys(sum).length>1?`<div class="ksum"><span class="muted" style="border:0;background:none;padding-left:0">รวมที่ต้องทำ:</span>${Object.entries(sum).sort((a,c)=>c[1]-a[1]).map(([n,q])=>`<span><b>${q}×</b> ${esc(n)}</span>`).join('')}</div>`:''}
   ${oo.length?`<h2 style="margin:16px 0 0">🔔 ออเดอร์ออนไลน์ รอรับ (${oo.length})</h2><div class="kgrid" style="margin-top:8px">${oo.map(o=>ooCard(o,1)).join('')}</div><h2 style="margin:20px 0 0">ต้องทำ</h2>`:''}
   ${so.length||si.length?`<p style="color:var(--acc);margin:10px 0 0">หมดวันนี้: ${[...si.map(s=>'🥩 '+esc(s.name)),...so.filter(soM).map(m=>esc(m.name))].join(', ')}</p>`:''}
   ${bs.length?`<div class="kgrid">${bs.map(({b,t,w})=>{const sent=b.items.filter(i=>i.status==='sent'),cooking=sent.every(i=>i.cookAt),nst=sent.filter(i=>!i.cookAt).length,ty=b.cust&&b.cust.type;
-  return `<div class="tk ${cooking?'cook':''} ${(w?Date.now()>w:Date.now()-t>900000)?'late':''}"><h3><span>${esc(tLabel(b.table))}</span><small class="muted" style="font-size:15px">${mins(t)}</small></h3>${cooking?'<span class="tg">🍳 กำลังทำ</span>':''}${b.cust&&b.cust.time?wantTag(b.cust.type,b.cust.time,b.openedAt,true):''}${b.cust&&(b.cust.pax||b.cust.note)?`<div style="padding:0 14px;color:var(--acc);font-weight:500">${esc([b.cust.pax&&b.cust.pax+' คน',b.cust.note].filter(Boolean).join(' · '))}</div>`:''}<ul>
+  return `<div class="tk ${cooking?'cook':''} ${(w?Date.now()>w:Date.now()-t>900000)?'late':''}"><h3><span>${esc(kLabel(b.table))}</span><small class="muted" style="font-size:15px">${mins(t)}</small></h3>${cooking?'<span class="tg">🍳 กำลังทำ</span>':''}${b.cust&&b.cust.time?wantTag(b.cust.type,b.cust.time,b.openedAt,true,1):''}${b.cust&&(b.cust.pax||b.cust.note)?`<div style="padding:0 14px;color:var(--acc);font-weight:500">${esc([b.cust.pax&&b.cust.pax+' คน',b.cust.note].filter(Boolean).join(' · '))}</div>`:''}<ul>
   ${b.items.map((i,x)=>i.status==='sent'||(i.status==='done'&&i.kitchen&&i.doneAt>Date.now()-120000)?`<li class="${i.status==='done'?'dn':''}" data-act="kdone" data-v="${b.id}|${x}"><b>${i.qty}</b><div>${esc(i.name)}${i.note?`<small>${esc(i.note)}</small>`:''}</div></li>`:'').join('')}</ul>
   <div class="kb ${kd?'one':''}">${kd?'':`<button class="btn" data-act="kprintb" data-v="${b.id}">พิมพ์</button>`}${cooking?`<button class="btn ok" data-act="kready" data-v="${b.id}">✅ ${rl(ty)}</button>`:`<button class="btn pri" data-act="kstart" data-v="${b.id}">🍳 เริ่มทำ${nst<sent.length?' (เพิ่ม '+nst+')':''}</button>`}</div></div>`}).join('')}</div>`:'<div class="empty"><h2>ไม่มีออเดอร์ค้าง</h2>รายการที่กด "ส่งครัว" และออเดอร์ออนไลน์ที่กดรับแล้ว จะขึ้นที่นี่ทันที</div>'}</section>`;
 }
